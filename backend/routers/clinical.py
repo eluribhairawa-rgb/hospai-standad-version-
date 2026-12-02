@@ -336,16 +336,22 @@ def op_doctor_schedules_create(request: Request, payload: dict = Body(...), db: 
 
 @router.get("/op/doctors")
 def op_doctors_list(department: str | None = None, db: Session = Depends(get_db), user: dict = Depends(require_permissions("patients.read"))):
-    rows = lq.list_doctor_schedules(db, department=department)
+    rows = rows_to_dicts(lq.list_doctor_schedules(db, department=department))
     seen = {}
     for row in rows:
-        name = (row["doctor_name"] or "").strip()
-        if not name or name in seen:
+        name = (row.get("doctor_name") or "").strip()
+        if not name:
+            continue
+        row_status = (row.get("status") or "available").strip().lower()
+        if row_status not in ("leave", "inactive") and (row.get("booked_count") or 0) >= (row.get("slot_capacity") or 12):
+            row_status = "full"
+        existing = seen.get(name)
+        if existing and existing["status"] == "available":
             continue
         seen[name] = {
-            "doctor_name": name, "department": row["department"] or "",
-            "consultation_fee": row["consultation_fee"] or 0, "review_fee": row["review_fee"] or 0,
-            "status": row["status"] or "available",
+            "doctor_name": name, "department": row.get("department") or "",
+            "consultation_fee": row.get("consultation_fee") or 0, "review_fee": row.get("review_fee") or 0,
+            "status": row_status,
         }
     return {"doctors": list(seen.values())}
 

@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { Notice, PreBookingRecord } from "../types";
 import { apiFetch, reportError } from "../lib/api";
 import { calculateAgeFromDob } from "../lib/format";
-import { useDoctorDirectory, doctorsInDepartment } from "../lib/doctorDirectory";
+import { useDoctorDirectory, doctorsInDepartment, isDoctorUnavailable } from "../lib/doctorDirectory";
 import PhoneInput from "../components/PhoneInput";
 import { formatPhone, toWhatsAppNumber, COUNTRY_CODE_RULES } from "../lib/phone";
 import { Modal } from "../components/ui";
@@ -121,6 +121,15 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
       setNotice({
         type: "warning",
         message: `${rule.label} mobile number must be ${rule.max} digits.`,
+      });
+      return;
+    }
+
+    const selectedDoc = doctorName ? doctorList.find((d) => d.doctor_name === doctorName) : undefined;
+    if (selectedDoc && isDoctorUnavailable(selectedDoc)) {
+      setNotice({
+        type: "warning",
+        message: `Doctor ${doctorName} is unavailable (${selectedDoc.status === "full" ? "Full" : selectedDoc.status}). Please select another doctor.`,
       });
       return;
     }
@@ -830,11 +839,14 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
                   }}
                 >
                   <option value="">Select Doctor (Any Available)</option>
-                  {filteredDoctors.map((doc) => (
-                    <option key={doc.doctor_name} value={doc.doctor_name}>
-                      Dr. {doc.doctor_name} ({doc.department || "General"})
-                    </option>
-                  ))}
+                  {filteredDoctors.map((doc) => {
+                    const unavailable = isDoctorUnavailable(doc);
+                    return (
+                      <option key={doc.doctor_name} value={doc.doctor_name} disabled={unavailable}>
+                        Dr. {doc.doctor_name} ({doc.department || "General"}){unavailable ? ` — Unavailable (${doc.status === "full" ? "Full" : doc.status})` : ""}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>

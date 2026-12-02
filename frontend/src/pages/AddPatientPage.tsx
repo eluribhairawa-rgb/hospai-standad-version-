@@ -6,7 +6,7 @@ import type { Notice, Patient, PatientForm } from "../types";
 import { apiFetch, reportError } from "../lib/api";
 import { printViaIframe } from "../lib/printViaIframe";
 import { calculateAgeFromDob } from "../lib/format";
-import { doctorsInDepartment, useDoctorDirectory } from "../lib/doctorDirectory";
+import { doctorsInDepartment, isDoctorUnavailable, useDoctorDirectory } from "../lib/doctorDirectory";
 import { Modal } from "../components/ui";
 import { COUNTRY_CODE_RULES, parsePhoneInput, splitStoredPhone, toWhatsAppNumber, validateMobileByCountry } from "../lib/phone";
 import PhoneInput from "../components/PhoneInput";
@@ -356,8 +356,12 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     }
   };
 
-  // Filter available doctors strictly by selected department
+  // Filter doctors strictly by selected department
   const filteredDoctors = useMemo(() => doctorsInDepartment(doctorList, selectedDepartment), [doctorList, selectedDepartment]);
+  const availableDoctors = useMemo(() => filteredDoctors.filter((d) => !isDoctorUnavailable(d)), [filteredDoctors]);
+  const unavailableDoctors = useMemo(() => filteredDoctors.filter(isDoctorUnavailable), [filteredDoctors]);
+  const selectedDocObj = useMemo(() => doctorList.find((d) => d.doctor_name === selectedDoctor), [doctorList, selectedDoctor]);
+  const selectedDoctorUnavailable = isDoctorUnavailable(selectedDocObj);
 
   // When department changes, reset doctor selection so user explicitly chooses
   const handleDepartmentChange = (dept: string) => {
@@ -804,6 +808,14 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
       setNotice({
         type: "warning",
         message: `Please select an available consulting doctor for ${selectedDepartment}.`,
+      });
+      return;
+    }
+
+    if (selectedDoctorUnavailable) {
+      setNotice({
+        type: "warning",
+        message: `Doctor ${selectedDoctor} is unavailable (${selectedDocObj?.status === "full" ? "Full" : selectedDocObj?.status || "Unavailable"}). Please select another doctor.`,
       });
       return;
     }
@@ -1822,7 +1834,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         )}
 
         {/* Row 1: Patient Name *, Last Name (optional), Date of Birth (optional) */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "18px", marginBottom: "18px" }}>
+        <div className="resp-grid-3" style={{ marginBottom: "18px" }}>
           <div>
             <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
               Patient Name <span style={{ color: "#ef4444" }}>*</span>
@@ -1869,7 +1881,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         </div>
 
         {/* Row 2: Age (optional), Gender (optional) */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "18px", marginBottom: "18px" }}>
+        <div className="resp-grid-2" style={{ marginBottom: "18px" }}>
           <div>
             <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
               Age {dob ? "(Auto-calculated from DOB)" : "(optional)"}
@@ -1920,7 +1932,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         </div>
 
         {/* Row 3: Phone Number *, Alternate Mobile (optional) with country prefix */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "18px", marginBottom: "18px" }}>
+        <div className="resp-grid-2" style={{ marginBottom: "18px" }}>
           <div>
             <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
               Phone Number <span style={{ color: "#ef4444" }}>*</span>
@@ -1988,7 +2000,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         </div>
 
         {/* Row 4: Email (optional), Address / Area (optional) */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "18px", marginBottom: "18px" }}>
+        <div className="resp-grid-2" style={{ marginBottom: "18px" }}>
           <div>
             <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
               Email (optional)
@@ -2020,7 +2032,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
 
         {/* Row 5: Insurance Provider, Policy Number (not for OP visits) */}
         {visitType !== "OP" && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "18px", marginBottom: "22px" }}>
+        <div className="resp-grid-2" style={{ marginBottom: "22px" }}>
           <div>
             <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
               Insurance Provider (optional)
@@ -2098,7 +2110,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "8px" }}>
             Vitals (optional)
           </label>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px" }}>
+          <div className="resp-grid-4">
             {[
               { label: "BP", value: vitalsBp, set: (v: string) => setVitalsBp(v.replace(/[^0-9/]/g, "").slice(0, 7)), placeholder: "120/80" },
               { label: "Pulse (bpm)", value: vitalsPulse, set: (v: string) => setVitalsPulse(v.replace(/\D/g, "").slice(0, 3)), placeholder: "72" },
@@ -2375,7 +2387,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
             /* Booking Form Fields */
             <>
               {/* Row 1: Department *, Consulting Doctor *, Consultation Fee (₹) * */}
-              <div style={{ display: "grid", gridTemplateColumns: "1.1fr 1.3fr 0.9fr", gap: "18px", marginBottom: "18px" }}>
+              <div className="resp-grid-3" style={{ marginBottom: "18px" }}>
                 <div>
                   <label style={{ fontSize: "12.5px", fontWeight: 700, color: "#1e293b", display: "block", marginBottom: "6px" }}>
                     Department <span style={{ color: "#ef4444" }}>*</span>
@@ -2429,18 +2441,30 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                     {!selectedDepartment ? (
                       <option value="">Select doctor</option>
                     ) : filteredDoctors.length === 0 ? (
-                      <option value="">No doctors available in {selectedDepartment}</option>
+                      <option value="">No doctors configured in {selectedDepartment}</option>
                     ) : (
                       <>
-                        <option value="">Select doctor</option>
-                        {filteredDoctors.map((doc) => (
-                          <option key={doc.doctor_name} value={doc.doctor_name}>
-                            {doc.doctor_name} ({doc.department}) — ₹{doc.consultation_fee}
-                          </option>
-                        ))}
+                        <option value="">
+                          {availableDoctors.length === 0 ? `Doctor is unavailable in ${selectedDepartment}` : "Select doctor"}
+                        </option>
+                        {filteredDoctors.map((doc) => {
+                          const unavailable = isDoctorUnavailable(doc);
+                          return (
+                            <option key={doc.doctor_name} value={doc.doctor_name} disabled={unavailable}>
+                              {doc.doctor_name} ({doc.department}) — {unavailable ? `Unavailable (${doc.status === "full" ? "Full" : doc.status})` : `₹${doc.consultation_fee}`}
+                            </option>
+                          );
+                        })}
                       </>
                     )}
                   </select>
+                  {selectedDepartment && unavailableDoctors.length > 0 && (
+                    <div style={{ marginTop: "5px", fontSize: "11.5px", fontWeight: 600, color: "#b91c1c" }}>
+                      {availableDoctors.length === 0
+                        ? `Doctor is unavailable (${unavailableDoctors.map((d) => `${d.doctor_name}: ${d.status === "full" ? "Full" : d.status}`).join(", ")}).`
+                        : `Unavailable: ${unavailableDoctors.map((d) => `${d.doctor_name} (${d.status === "full" ? "Full" : d.status})`).join(", ")}`}
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -2494,7 +2518,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               </div>
 
               {/* Row 2: Consultation Type, Discount (%), Payment Mode, Appointment Slot */}
-              <div style={{ display: "grid", gridTemplateColumns: "1.1fr 0.8fr 1fr 1.2fr", gap: "18px", marginBottom: "12px" }}>
+              <div className="resp-grid-4" style={{ marginBottom: "12px" }}>
                 <div>
                   <label style={{ fontSize: "12.5px", fontWeight: 700, color: "#1e293b", display: "block", marginBottom: "6px" }}>
                     Consultation Type
@@ -2584,19 +2608,23 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                   marginBottom: "20px",
                 }}
               >
-                <span style={{ color: selectedDoctor ? "#0f766e" : "#b45309", fontSize: "16px" }}>
-                  {selectedDoctor ? "✓" : "⚠"}
+                <span style={{ color: selectedDoctorUnavailable ? "#dc2626" : selectedDoctor ? "#0f766e" : "#b45309", fontSize: "16px" }}>
+                  {selectedDoctorUnavailable ? "✕" : selectedDoctor ? "✓" : "⚠"}
                 </span>
-                <span style={{ fontSize: "13px", color: selectedDoctor ? "#115e59" : "#92400e", fontWeight: 500 }}>
-                  {selectedDoctor ? (
+                <span style={{ fontSize: "13px", color: selectedDoctorUnavailable ? "#991b1b" : selectedDoctor ? "#115e59" : "#92400e", fontWeight: 500 }}>
+                  {selectedDoctorUnavailable ? (
+                    <>
+                      <strong>{selectedDoctor}</strong> is unavailable ({selectedDocObj?.status === "full" ? "Schedule Full" : selectedDocObj?.status}). Appointment cannot be scheduled with this doctor.
+                    </>
+                  ) : selectedDoctor ? (
                     <>
                       Booking appointment assigns <strong>{selectedDoctor}</strong> ({selectedDepartment}), records {formatRupees(feeCalc.net)} fee{feeCalc.pct > 0 ? ` (after ${feeCalc.pct}% discount)` : ""}, generates a <strong>Live Queue Token</strong>, and places patient into <strong>Queue Management</strong>.
                     </>
                   ) : !selectedDepartment ? (
                     <>Please select a department and consulting doctor to book the consultation appointment.</>
-                  ) : filteredDoctors.length === 0 ? (
+                  ) : availableDoctors.length === 0 ? (
                     <>
-                      No doctor currently available in <strong>{selectedDepartment}</strong>. Please select another department or configure a doctor schedule.
+                      Doctor is unavailable in <strong>{selectedDepartment}</strong>. Please select another department or update Doctor Scheduling.
                     </>
                   ) : (
                     <>
@@ -2625,7 +2653,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                     gap: "8px",
                     boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
                   }}
-                  disabled={bookingAppointment || registering}
+                  disabled={bookingAppointment || registering || selectedDoctorUnavailable}
                   onClick={() => void handleBookAppointment()}
                 >
                   {bookingAppointment ? "Booking Appointment…" : "Book Appointment & Add to Queue ➔"}
@@ -2785,7 +2813,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
             </span>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: "18px", marginBottom: "18px" }}>
+          <div className="resp-grid-2" style={{ marginBottom: "18px" }}>
             <div>
               <label style={{ fontSize: "12.5px", fontWeight: 700, color: "#991b1b", display: "block", marginBottom: "6px" }}>
                 Triage Level <span style={{ color: "#ef4444" }}>*</span>
@@ -2835,7 +2863,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
             <label style={{ fontSize: "12.5px", fontWeight: 700, color: "#1e293b", display: "block", marginBottom: "6px" }}>
               Triage Vitals
             </label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: "10px" }}>
+            <div className="resp-grid-6">
               {[
                 { label: "BP", value: emergencyBp, set: (v: string) => setEmergencyBp(v.replace(/[^0-9/]/g, "").slice(0, 7)), placeholder: "120/80" },
                 { label: "Pulse", value: emergencyPulse, set: (v: string) => setEmergencyPulse(v.replace(/\D/g, "").slice(0, 3)), placeholder: "bpm" },
@@ -3019,7 +3047,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           title="Add New Insurance Provider"
           description="This provider is saved to the list and will be selectable for every future patient."
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: "14px", minWidth: "360px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "14px", width: "100%", maxWidth: "460px" }}>
             <div>
               <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
                 Provider Name <span style={{ color: "#ef4444" }}>*</span>

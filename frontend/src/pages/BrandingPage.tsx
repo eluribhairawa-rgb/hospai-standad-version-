@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
+import { FiEye, FiFileText, FiImage, FiType, FiUpload } from "react-icons/fi";
 import { Button, Input, Textarea } from "../components/ui";
 import { API_BASE } from "../lib/constants";
 import { apiFetch, getHospitalCode } from "../lib/api";
@@ -178,19 +179,16 @@ export default function BrandingPage({ setNotice }: Props) {
     return <div className="panel"><p className="muted">{error || "Loading branding settings…"}</p></div>;
   }
 
-  const section: React.CSSProperties = { background: "var(--surface, #fff)", border: "1px solid #e2e8f0", borderRadius: 12, padding: 18, marginBottom: 16 };
-  const drop = (kind: "logo" | "footer"): React.CSSProperties => ({
-    border: `2px dashed ${dragging === kind ? "#2563eb" : "#94a3b8"}`, borderRadius: 10, padding: 16, textAlign: "center", cursor: "pointer",
-    background: dragging === kind ? "#eff6ff" : "#f8fafc", color: "#334155", fontSize: 13,
-  });
-
   return (
-    <div style={{ display: "grid", gap: 16, gridTemplateColumns: "minmax(300px, 1fr) minmax(340px, 600px)", alignItems: "start" }}>
+    <div className="branding-layout">
       <div>
-        {error && <div role="alert" style={{ ...section, borderColor: "#fca5a5", background: "#fef2f2", color: "#991b1b" }}>{error}</div>}
+        {error && <div role="alert" className="branding-card branding-error">{error}</div>}
 
-        <section style={section}>
-          <h3 style={{ margin: "0 0 10px" }}>Hospital title</h3>
+        <section className="branding-card">
+          <div className="branding-card-hd">
+            <span className="branding-card-icon"><FiType size={16} /></span>
+            <h3>Hospital title</h3>
+          </div>
           <label className="muted" htmlFor="branding-title" style={{ fontSize: 12, display: "block", marginBottom: 6 }}>
             Printed on documents in place of “HospAI”. Press Shift+Enter or Enter to add a new line.
           </label>
@@ -231,7 +229,7 @@ export default function BrandingPage({ setNotice }: Props) {
                   placeholder="Auto"
                 />
               </div>
-              <div role="group" aria-label="Font size presets" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <div className="branding-chip-group" role="group" aria-label="Font size presets">
                 <Button
                   type="button"
                   size="sm"
@@ -256,10 +254,13 @@ export default function BrandingPage({ setNotice }: Props) {
           </div>
         </section>
 
-        <section style={section}>
-          <h3 style={{ margin: "0 0 10px" }}>Header logo</h3>
+        <section className="branding-card">
+          <div className="branding-card-hd">
+            <span className="branding-card-icon"><FiImage size={16} /></span>
+            <h3>Header logo</h3>
+          </div>
           <div
-            style={drop("logo")}
+            className={`branding-dropzone ${dragging === "logo" ? "is-dragging" : ""}`}
             onClick={() => logoInput.current?.click()}
             onDragOver={(e) => { e.preventDefault(); setDragging("logo"); }}
             onDragLeave={() => setDragging("")}
@@ -267,7 +268,8 @@ export default function BrandingPage({ setNotice }: Props) {
             role="button" tabIndex={0}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") logoInput.current?.click(); }}
           >
-            {busy === "logo" ? "Uploading…" : cfg.logo ? "Drop or click to replace the logo" : "Drop a logo here or click to browse"}
+            <FiUpload size={20} className="branding-dropzone-icon" />
+            <div>{busy === "logo" ? "Uploading…" : cfg.logo ? "Drop or click to replace the logo" : "Drop a logo here or click to browse"}</div>
             <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>PNG, JPG or SVG · up to 5 MB · automatically scaled to fit the header</div>
           </div>
           <input ref={logoInput} type="file" accept={ACCEPT} hidden onChange={(e) => { void upload("logo", e.target.files?.[0]); e.target.value = ""; }} />
@@ -276,7 +278,7 @@ export default function BrandingPage({ setNotice }: Props) {
           <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 14 }}>
             <div>
               <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Position</div>
-              <div role="group" aria-label="Logo alignment" style={{ display: "flex", gap: 6 }}>
+              <div className="branding-seg" role="group" aria-label="Logo alignment">
                 {(["left", "center", "right"] as Alignment[]).map((a) => (
                   <Button key={a} variant={alignment === a ? "primary" : "secondary"} size="sm" aria-pressed={alignment === a} onClick={() => setAlignment(a)}>
                     Top-{a[0].toUpperCase() + a.slice(1)}
@@ -316,10 +318,13 @@ export default function BrandingPage({ setNotice }: Props) {
           </div>
         </section>
 
-        <section style={section}>
-          <h3 style={{ margin: "0 0 10px" }}>Footer</h3>
+        <section className="branding-card">
+          <div className="branding-card-hd">
+            <span className="branding-card-icon"><FiFileText size={16} /></span>
+            <h3>Footer</h3>
+          </div>
           <div
-            style={drop("footer")}
+            className={`branding-dropzone ${dragging === "footer" ? "is-dragging" : ""}`}
             onClick={() => footerInput.current?.click()}
             onDragOver={(e) => { e.preventDefault(); setDragging("footer"); }}
             onDragLeave={() => setDragging("")}
@@ -327,7 +332,8 @@ export default function BrandingPage({ setNotice }: Props) {
             role="button" tabIndex={0}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") footerInput.current?.click(); }}
           >
-            {busy === "footer" ? "Uploading…" : cfg.footer ? "Drop or click to replace the footer image" : "Optional footer image (PNG, JPG or SVG)"}
+            <FiUpload size={20} className="branding-dropzone-icon" />
+            <div>{busy === "footer" ? "Uploading…" : cfg.footer ? "Drop or click to replace the footer image" : "Optional footer image (PNG, JPG or SVG)"}</div>
           </div>
           <input ref={footerInput} type="file" accept={ACCEPT} hidden onChange={(e) => { void upload("footer", e.target.files?.[0]); e.target.value = ""; }} />
           {cfg.footer && <Button variant="ghost" size="sm" disabled={!!busy} onClick={() => removeAsset("footer")} style={{ marginTop: 8 }}>Remove footer image</Button>}
@@ -335,16 +341,22 @@ export default function BrandingPage({ setNotice }: Props) {
           <Textarea id="branding-footer-text" rows={3} maxLength={500} value={footerText} onChange={(e) => setFooterText(e.target.value)} placeholder="Leave blank for “Thank you for choosing …”" />
         </section>
 
-        <div style={{ display: "flex", gap: 10 }}>
+        <div className="branding-actions">
           <Button variant="primary" disabled={!!busy} onClick={save}>{busy === "save" ? "Saving…" : "Save branding"}</Button>
-          <Button variant="ghost" disabled={!!busy} onClick={resetAll}>Reset to defaults</Button>
+          <Button variant="secondary" disabled={!!busy} onClick={resetAll}>Reset to defaults</Button>
         </div>
       </div>
 
-      <div style={{ position: "sticky", top: 12 }}>
-        <section style={section}>
-          <h3 style={{ margin: "0 0 10px" }}>Live preview</h3>
-          <div style={{ background: "#fff", border: "1px solid #cbd5e1", boxShadow: "0 1px 6px rgba(0,0,0,.12)", padding: 15 * PX_PER_MM / 3, overflow: "hidden" }}>
+      <div className="branding-preview-col">
+        <section className="branding-card">
+          <div className="branding-card-hd branding-card-hd-between">
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span className="branding-card-icon"><FiEye size={16} /></span>
+              <h3>Live preview</h3>
+            </div>
+            <span className="branding-preview-tag">A4 Print</span>
+          </div>
+          <div className="branding-preview-sheet">
             <div style={{ width: 180 * PX_PER_MM, maxWidth: "100%", margin: "0 auto" }}>
               <div style={{
                 minHeight: Math.max(28 * PX_PER_MM, (lh + 10) * PX_PER_MM),

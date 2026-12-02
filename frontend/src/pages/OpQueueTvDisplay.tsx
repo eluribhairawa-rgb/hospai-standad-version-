@@ -264,49 +264,109 @@ export default function OpQueueTvDisplay({ onClose }: Props) {
           {branding?.logo?.data_uri ? (
             <img className="optv-logo-img" src={branding.logo.data_uri} alt={branding.hospital_title || "Hospital logo"} />
           ) : (
-            <div className="optv-logo">+</div>
+            <div className="optv-logo" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 21h18" />
+                <path d="M5 21V7l8-4v18" />
+                <path d="M19 21V11l-6-4" />
+                <path d="M9 9h.01M9 13h.01M9 17h.01" />
+              </svg>
+            </div>
           )}
-          <div>
+          <div className="optv-brand-text">
             <h1>Outpatient Department</h1>
             <p>Please wait for your name to be called</p>
           </div>
         </div>
-        <div className="optv-title">Next for Consultation</div>
-        <div className="optv-clock">
-          <div className="optv-time">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
-          <div className="optv-date">
-            {now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short", year: "numeric" })}
+
+        <div className="optv-title-wrap">
+          <span className="optv-title">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m3 11 18-5v12L3 13v-2z" />
+              <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+            </svg>
+            <span>Next for Consultation</span>
+          </span>
+        </div>
+
+        <div className="optv-controls">
+          <div className="optv-clock">
+            <div className="optv-time">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
+            <div className="optv-date">
+              {now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short", year: "numeric" })}
+            </div>
+          </div>
+
+          <div className="optv-control-btns">
+            <button
+              type="button"
+              className={`optv-sound${soundOn ? " is-on" : ""}`}
+              onClick={toggleSound}
+              aria-pressed={soundOn}
+              title={soundOn ? "Announcements on: click to mute" : "Announcements off: click to call out the next patient"}
+            >
+              {soundOn ? (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" />
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" />
+                  <line x1="23" y1="9" x2="17" y2="15" />
+                  <line x1="17" y1="9" x2="23" y2="15" />
+                </svg>
+              )}
+              <span>{soundOn ? "Sound On" : "Sound Off"}</span>
+            </button>
+
+            <button type="button" className="optv-close" onClick={onClose} title="Exit TV display (Esc)" aria-label="Exit TV display">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
           </div>
         </div>
-        <button
-          type="button"
-          className={`optv-sound${soundOn ? " is-on" : ""}`}
-          onClick={toggleSound}
-          aria-pressed={soundOn}
-          title={soundOn ? "Announcements on: click to mute" : "Announcements off: click to call out the next patient"}
-        >
-          {soundOn ? (
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" />
-              <line x1="23" y1="9" x2="17" y2="15" />
-              <line x1="17" y1="9" x2="23" y2="15" />
-            </svg>
-          )}
-          <span>{soundOn ? "Sound On" : "Sound Off"}</span>
-        </button>
-        <button type="button" className="optv-close" onClick={onClose} title="Exit TV display (Esc)">
-          ✕
-        </button>
       </header>
 
       {loaded && n === 0 ? (
-        <main className="optv-empty">No consultations scheduled for today.</main>
+        <main className="optv-empty">
+          <div className="optv-empty-card">
+            <div className="optv-empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+                <path d="m9 16 2 2 4-4" />
+              </svg>
+            </div>
+            <div className="optv-empty-copy">
+              <h2>No consultations scheduled for today</h2>
+              <p>Patient tokens will appear on this display automatically as soon as outpatient check-ins begin at the registration desk.</p>
+            </div>
+            <div className="optv-empty-pills">
+              <div className="optv-empty-pill">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>OPD Queue: Standby</span>
+              </div>
+              <div className="optv-empty-pill">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                </svg>
+                <span>Auto-Refresh: Active</span>
+              </div>
+            </div>
+          </div>
+        </main>
       ) : (
         <main
           className="optv-grid"
@@ -354,22 +414,36 @@ export default function OpQueueTvDisplay({ onClose }: Props) {
         </main>
       )}
 
-      <footer className="optv-footer">
-        <span>🔔 Please keep your token slip ready</span>
-        <span>•</span>
-        <span>For assistance, contact the Registration Desk</span>
-        {pageCount > 1 && <span className="optv-page">Page {page + 1} / {pageCount}</span>}
-        {offline && <span className="optv-page">Reconnecting…</span>}
-      </footer>
-      <div className="optv-marquee" aria-label="Powered by HospAI">
-        <div className="optv-marquee-track">
-          {[0, 1].map((half) => (
-            <div className="optv-marquee-half" key={half} aria-hidden={half === 1}>
-              {Array.from({ length: 4 }).map((_, i) => <span key={i}>Powered by HospAI<em>✦</em></span>)}
-            </div>
-          ))}
+      <footer className="optv-footer-wrap">
+        <div className="optv-footer">
+          <div className="optv-footer-item">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span>Please keep your token slip ready</span>
+          </div>
+          <span className="optv-footer-dot" aria-hidden="true" />
+          <div className="optv-footer-item">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+            </svg>
+            <span>For assistance, contact the Registration Desk</span>
+          </div>
+          {pageCount > 1 && <span className="optv-page">Page {page + 1} / {pageCount}</span>}
+          {offline && <span className="optv-page">Reconnecting…</span>}
         </div>
-      </div>
+        <div className="optv-brand-strip" aria-label="Powered by HospAI">
+          <div className="optv-brand-strip-left">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+            </svg>
+            <span>Powered by HospAI</span>
+          </div>
+          <span className="optv-brand-strip-right">AI-Driven Healthcare Optimization</span>
+        </div>
+      </footer>
     </div>
   );
 }

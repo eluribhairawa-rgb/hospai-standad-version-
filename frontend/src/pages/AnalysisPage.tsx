@@ -501,7 +501,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
 
       {/* Tab 1: Operational */}
       {activeTab === "operational" && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
+        <div className="resp-grid-2">
           <Card className="panel">
             <CardHeader><CardTitle>Patient Registrations — {range.label} ({summary?.registrations.total ?? 0})</CardTitle></CardHeader>
             <CardContent>
@@ -521,7 +521,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
             <CardHeader><CardTitle>Ward Occupancy (now)</CardTitle></CardHeader>
             <CardContent>
               {wardBreakdown.length > 0 ? (
-                <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(wardBreakdown.length, 3)}, 1fr)`, gap: "28px 16px", paddingBottom: "14px" }}>
+                <div className="resp-ward-grid" style={{ gridTemplateColumns: `repeat(${Math.min(wardBreakdown.length, 3)}, minmax(0, 1fr))` }}>
                   {wardBreakdown.map((w) => {
                     const rate = w.occupied / Math.max(w.capacity, 1);
                     const occupiedColor = rate > 0.8 ? "#dc2626" : rate > 0.5 ? "#f59e0b" : "#2563eb";
@@ -580,7 +580,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
 
       {/* Tab 2: Financial */}
       {activeTab === "financial" && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
+        <div className="resp-grid-2">
           <Card className="panel">
             <CardHeader><CardTitle>Department Revenue Distribution — {range.label}</CardTitle></CardHeader>
             <CardContent>
@@ -619,7 +619,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
 
       {/* Tab 3: Clinical */}
       {activeTab === "clinical" && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "20px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px, 100%), 1fr))", gap: "20px" }}>
           <Card className="panel">
             <CardHeader><CardTitle>Patient Gender Distribution</CardTitle></CardHeader>
             <CardContent>

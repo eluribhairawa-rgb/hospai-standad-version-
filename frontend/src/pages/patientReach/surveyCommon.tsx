@@ -148,16 +148,16 @@ export const CHANNEL_LABELS: Record<Channel, string> = {
 };
 
 export const STATUS_META: Record<RequestStatus, { label: string; bg: string; color: string }> = {
-  NOT_SENT: { label: "Not Sent", bg: "#f1f5f9", color: "#475569" },
-  PENDING: { label: "Pending", bg: "#fffbeb", color: "#b45309" },
-  COMPLETED: { label: "Completed", bg: "#ecfdf5", color: "#047857" },
-  CANCELLED: { label: "Cancelled", bg: "#fef2f2", color: "#b91c1c" },
+  NOT_SENT: { label: "Not Sent", bg: "#E8EDF2", color: "#434C56" },
+  PENDING: { label: "Pending", bg: "#FEF3C7", color: "#78350F" },
+  COMPLETED: { label: "Completed", bg: "#DCFCE7", color: "#15803D" },
+  CANCELLED: { label: "Cancelled", bg: "#FFDAD6", color: "#93000A" },
 };
 
 export const TEMPLATE_STATUS_META: Record<TemplateStatus, { label: string; bg: string; color: string }> = {
-  ACTIVE: { label: "Active", bg: "#ecfdf5", color: "#047857" },
-  DRAFT: { label: "Draft", bg: "#eff6ff", color: "#1d4ed8" },
-  INACTIVE: { label: "Inactive", bg: "#f1f5f9", color: "#64748b" },
+  ACTIVE: { label: "Active", bg: "#DCFCE7", color: "#15803D" },
+  DRAFT: { label: "Draft", bg: "#E2EBF3", color: "#1B3B5A" },
+  INACTIVE: { label: "Inactive", bg: "#E8EDF2", color: "#434C56" },
 };
 
 export const STANDARD_CATEGORIES = [
@@ -350,40 +350,40 @@ export function usePatientDirectory(initial?: Patient[]) {
 // ---------------------------------------------------------------- UI pieces --
 
 export const S = {
-  card: { background: "#ffffff", borderRadius: "14px", border: "1px solid #e2e8f0", padding: "20px 24px" } as CSSProperties,
-  subCard: { border: "1px solid #e2e8f0", borderRadius: "12px", padding: "16px 20px", background: "#fff" } as CSSProperties,
-  h3: { fontSize: "20px", fontWeight: 800, color: "#0f172a", margin: "0 0 2px" } as CSSProperties,
-  muted: { fontSize: "12.5px", color: "#64748b", margin: 0 } as CSSProperties,
-  label: { display: "block", fontSize: "12px", fontWeight: 700, color: "#475569", marginBottom: "4px" } as CSSProperties,
+  card: { background: "#FFFFFF", borderRadius: "14px", border: "1px solid #D5DEE7", padding: "20px", boxShadow: "0 1px 3px rgba(15, 29, 46, 0.04)" } as CSSProperties,
+  subCard: { border: "1px solid #D5DEE7", borderRadius: "14px", padding: "16px 20px", background: "#FFFFFF" } as CSSProperties,
+  h3: { fontFamily: "var(--font-heading)", fontSize: "18px", fontWeight: 600, color: "#181C1C", margin: "0 0 2px" } as CSSProperties,
+  muted: { fontSize: "12.5px", color: "#434C56", margin: 0 } as CSSProperties,
+  label: { display: "block", fontSize: "12px", fontWeight: 600, color: "#434C56", marginBottom: "4px" } as CSSProperties,
   input: {
-    width: "100%", height: "36px", boxSizing: "border-box", borderRadius: "8px", border: "1.5px solid #cbd5e1",
-    padding: "0 10px", fontSize: "13px", background: "#fff", color: "#1e293b", outline: "none",
+    width: "100%", height: "36px", boxSizing: "border-box", borderRadius: "8px", border: "1px solid #D5DEE7",
+    padding: "0 10px", fontSize: "13px", background: "#FFFFFF", color: "#181C1C", outline: "none",
   } as CSSProperties,
   textarea: {
-    width: "100%", boxSizing: "border-box", borderRadius: "8px", border: "1.5px solid #cbd5e1", padding: "8px 10px",
-    fontSize: "13px", fontFamily: "inherit", resize: "vertical", color: "#1e293b",
+    width: "100%", boxSizing: "border-box", borderRadius: "8px", border: "1px solid #D5DEE7", padding: "8px 10px",
+    fontSize: "13px", fontFamily: "inherit", resize: "vertical", color: "#181C1C",
   } as CSSProperties,
   btn: {
     display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", height: "36px", padding: "0 14px",
-    borderRadius: "8px", background: "#fff", border: "1px solid #cbd5e1", fontSize: "12.5px", fontWeight: 600, color: "#334155",
+    borderRadius: "10px", background: "#FFFFFF", border: "1px solid #D5DEE7", fontSize: "13px", fontWeight: 600, color: "#181C1C",
     cursor: "pointer", whiteSpace: "nowrap",
   } as CSSProperties,
   btnPrimary: {
     display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", height: "36px", padding: "0 16px",
-    borderRadius: "8px", background: "#0f766e", border: "1px solid #0f766e", fontSize: "12.5px", fontWeight: 700, color: "#fff",
+    borderRadius: "10px", background: "#1B3B5A", border: "1px solid #1B3B5A", fontSize: "13px", fontWeight: 600, color: "#FFFFFF",
     cursor: "pointer", whiteSpace: "nowrap",
   } as CSSProperties,
   btnWhatsApp: {
     display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", height: "36px", padding: "0 14px",
-    borderRadius: "8px", background: "#25D366", border: "1px solid #25D366", fontSize: "12.5px", fontWeight: 700, color: "#fff",
+    borderRadius: "10px", background: "#1B3B5A", border: "1px solid #1B3B5A", fontSize: "13px", fontWeight: 600, color: "#FFFFFF",
     cursor: "pointer", whiteSpace: "nowrap",
   } as CSSProperties,
   btnSmall: {
-    height: "28px", padding: "0 10px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#fff", fontSize: "12px",
-    fontWeight: 600, color: "#334155", cursor: "pointer", whiteSpace: "nowrap",
+    height: "28px", padding: "0 10px", borderRadius: "8px", border: "1px solid #D5DEE7", background: "#FFFFFF", fontSize: "12px",
+    fontWeight: 600, color: "#181C1C", cursor: "pointer", whiteSpace: "nowrap",
   } as CSSProperties,
-  th: { padding: "10px 8px", textAlign: "left", fontSize: "11.5px", fontWeight: 700, color: "#475569", background: "#f8fafc", whiteSpace: "nowrap" } as CSSProperties,
-  td: { padding: "10px 8px", fontSize: "12.5px", color: "#334155", borderTop: "1px solid #f1f5f9", verticalAlign: "middle" } as CSSProperties,
+  th: { padding: "10px 10px", textAlign: "left", fontSize: "12px", fontWeight: 600, color: "#434C56", background: "#EFF3F7", borderBottom: "1px solid #D5DEE7", whiteSpace: "nowrap" } as CSSProperties,
+  td: { padding: "10px 10px", fontSize: "12.5px", color: "#181C1C", borderTop: "1px solid #D5DEE7", verticalAlign: "middle" } as CSSProperties,
 };
 
 export const disabledStyle = (style: CSSProperties, disabled: boolean): CSSProperties =>

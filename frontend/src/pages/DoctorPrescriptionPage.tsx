@@ -573,6 +573,12 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
   // Submitting / completing
   const [submitting, setSubmitting] = useState(false);
 
+  // Saved & Older prescriptions for the selected patient (displayed at bottom instead of autofilling)
+  const [previousPrescriptions, setPreviousPrescriptions] = useState<any[]>([]);
+  const [loadingPreviousPrescriptions, setLoadingPreviousPrescriptions] = useState(false);
+  const [previewOlderRx, setPreviewOlderRx] = useState<any | null>(null);
+  const [printingOlderRx, setPrintingOlderRx] = useState<any | null>(null);
+
   // OCR auto-fill: upload a prescription image, Qwen OCR reads it, consultation fields are filled in.
   const [ocrScanning, setOcrScanning] = useState(false);
   const [ocrFileName, setOcrFileName] = useState("");
@@ -1049,17 +1055,18 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     if (!uhid) {
       setLatestVitalsRecord(null);
       setVitalsSourceUhid("");
+      setPreviousPrescriptions([]);
       return;
     }
     if (uhid === vitalsSourceUhid) return;
 
-    // Fetch vitals & past prescription if exact registered patient match, starts with PAT-, or has length >= 4
+    // Fetch vitals & saved prescriptions if exact registered patient match, starts with PAT-, or has length >= 4
     const isExact = registeredPatients.some((p) => (p.patient_id || "").toLowerCase() === uhid.toLowerCase());
     if (isExact || uhid.toUpperCase().startsWith("PAT-") || uhid.length >= 4) {
       const timer = setTimeout(() => {
         const matched = registeredPatients.find((p) => (p.patient_id || "").toLowerCase() === uhid.toLowerCase());
         void loadPatientLatestVitals(uhid, matched);
-        void loadPatientPreviousPrescription(uhid, matched ? getPatientFullName(matched) : undefined);
+        void fetchPatientPreviousPrescriptions(uhid);
       }, 250);
       return () => clearTimeout(timer);
     }
@@ -1094,56 +1101,35 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     };
   }, [patientUhid, activeQueueItem?.appointmentId]);
 
-  // Load previous prescription for patient (medicines, diagnosis, lab tests, advice, lab params, follow-up)
-  const loadPatientPreviousPrescription = async (uhid: string, patientNameDisplay?: string) => {
-    if (!uhid || !uhid.trim()) return null;
+  // Fetch saved & older prescriptions for patient (displayed in bottom section instead of autofilling the active form)
+  const fetchPatientPreviousPrescriptions = async (uhid: string) => {
+    if (!uhid || !uhid.trim()) {
+      setPreviousPrescriptions([]);
+      return [];
+    }
+    setLoadingPreviousPrescriptions(true);
     try {
       const res = await apiFetch<{ prescriptions?: any[] }>(`/api/prescriptions?patient_id=${encodeURIComponent(uhid.trim())}`);
       const prescList = res?.prescriptions && Array.isArray(res.prescriptions) ? res.prescriptions : [];
-      if (prescList.length > 0) {
-        const latest = prescList[0];
-
-        // Restore diagnosis, tests, advice, follow-up
-        if (latest.diagnosis) setDiagnosis(latest.diagnosis);
-        if (latest.lab_tests) setLabTests(latest.lab_tests);
-        if (latest.advice) setAdvice(latest.advice);
-        if (latest.follow_up_date) setFollowUpDate(latest.follow_up_date);
-
-        // Restore lab parameters
-        setLabFbs(latest.lab_fbs || "");
-        setLabPpbs(latest.lab_ppbs || "");
-        setLabHba1c(latest.lab_hba1c || "");
-        setLabTchol(latest.lab_tchol || "");
-        setLabLdl(latest.lab_ldl || "");
-        setLabTgl(latest.lab_tgl || "");
-        setLabVitd(latest.lab_vitd || "");
-
-        // Restore prescribed medicines list
-        if (Array.isArray(latest.medicines) && latest.medicines.length > 0) {
-          const stamp = Date.now();
-          const loadedMeds: MedicineItem[] = latest.medicines.map((m: any, i: number) => ({
-            id: `med-prev-${stamp}-${i}`,
-            medicine_name: m.medicine_name || "",
-            dosage: m.dosage || "",
-            frequency: m.frequency || "",
-            duration: m.duration || "",
-            instructions: m.instructions || "",
-          }));
-          setMedicines(loadedMeds);
-        }
-
-        const dateStr = latest.created_at ? new Date(latest.created_at).toLocaleDateString("en-IN") : "";
-        const medCount = latest.medicines?.length || 0;
-        setNotice({
-          type: "success",
-          message: `Loaded past prescription for ${patientNameDisplay || uhid}${dateStr ? ` (${dateStr})` : ""}: ${medCount} medicine(s), diagnosis and advice restored.`,
-        });
-        return latest;
-      }
+      setPreviousPrescriptions(prescList);
+      return prescList;
     } catch {
-      // non-blocking
+      setPreviousPrescriptions([]);
+      return [];
+    } finally {
+      setLoadingPreviousPrescriptions(false);
     }
-    return null;
+  };
+
+  // Print a specific older prescription in the exact HospAI A4 format without touching the active form
+  const handlePrintOlderRx = (rx: any) => {
+    setPrintingOlderRx(rx);
+    const cleanup = () => {
+      window.removeEventListener("afterprint", cleanup);
+      setPrintingOlderRx(null);
+    };
+    window.addEventListener("afterprint", cleanup);
+    setTimeout(() => window.print(), 250);
   };
 
   // Select patient from queue
@@ -1221,17 +1207,16 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       }
     }
 
-    // Load previous prescription for this patient (medicines, diagnosis, advice, labs, vitals)
+    // Fetch saved prescriptions for this patient (displayed in the bottom section, without autofilling the form)
     if (patient.uhid) {
-      const prev = await loadPatientPreviousPrescription(patient.uhid, patient.name);
-      if (!prev) {
-        setNotice({
-          type: "info",
-          message: `Selected Token #${patient.token}: ${patient.name} (${patient.uhid || "UHID Pending"}). Ready for consultation.`,
-        });
-      }
+      void fetchPatientPreviousPrescriptions(patient.uhid);
+      setNotice({
+        type: "info",
+        message: `Selected Token #${patient.token}: ${patient.name} (${patient.uhid || "UHID Pending"}). Ready for consultation.`,
+      });
       void loadPatientLatestVitals(patient.uhid, patient);
     } else {
+      setPreviousPrescriptions([]);
       setNotice({
         type: "info",
         message: `Selected Token #${patient.token}: ${patient.name} (${patient.uhid || "UHID Pending"}). Ready for consultation.`,
@@ -1398,6 +1383,9 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
         method: "POST",
         body: JSON.stringify(prescPayload),
       });
+      if (patientUhid.trim()) {
+        void fetchPatientPreviousPrescriptions(patientUhid.trim());
+      }
 
       // 2. Explicitly update appointment status to 'completed' in appointments table
       if (effectiveAppointmentId) {
@@ -1516,6 +1504,9 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
         method: "POST",
         body: JSON.stringify(prescPayload),
       });
+      if (patientUhid.trim()) {
+        void fetchPatientPreviousPrescriptions(patientUhid.trim());
+      }
 
       setNotice({
         type: "success",
@@ -1712,17 +1703,16 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     if (assignedDepartment) setDepartment(assignedDepartment);
     else if (assignedDoctor && scheduleDepartments.get(assignedDoctor)) setDepartment(scheduleDepartments.get(assignedDoctor)!);
 
-    // Load previous prescription for this patient (medicines, diagnosis, advice, labs, vitals)
+    // Fetch saved prescriptions for this patient (displayed in the bottom section, without autofilling the form)
     if (uhid) {
-      const prev = await loadPatientPreviousPrescription(uhid, fullName);
-      if (!prev) {
-        setNotice({
-          type: "success",
-          message: `Loaded registered patient: ${fullName} (${uhid}). Ready for consultation.`,
-        });
-      }
+      void fetchPatientPreviousPrescriptions(uhid);
+      setNotice({
+        type: "success",
+        message: `Loaded registered patient: ${fullName} (${uhid}). Ready for consultation.`,
+      });
       void loadPatientLatestVitals(uhid, p);
     } else {
+      setPreviousPrescriptions([]);
       setNotice({
         type: "success",
         message: `Loaded registered patient: ${fullName}. Ready for consultation.`,
@@ -1730,16 +1720,296 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     }
   };
 
+  const renderPrescriptionSheet = (opts: {
+    patientName: string;
+    dateTimeText: string;
+    patientUhid: string;
+    tokenText: string;
+    ageGenderText: string;
+    doctorName: string;
+    department: string;
+    diagnosis: string;
+    vitals?: { bp?: string; pulse?: string; temp?: string; weight?: string; spo2?: string };
+    labs?: { fbs?: string; ppbs?: string; hba1c?: string; tchol?: string; ldl?: string; tgl?: string; vitd?: string };
+    medicines: Array<{ id?: string; medicine_name: string; dosage?: string; frequency?: string; duration?: string; instructions?: string }>;
+    labTests?: string;
+    advice?: string;
+    followUpDate?: string;
+    extraClass?: string;
+    sheetRef?: React.RefObject<HTMLDivElement | null>;
+  }) => {
+    const validMeds = (opts.medicines || []).filter((m) => (m.medicine_name || "").trim());
+    const v = opts.vitals || {};
+    const l = opts.labs || {};
+    return (
+      <div className={`doctor-rx-sheet ${opts.extraClass || ""}`} ref={opts.sheetRef}>
+        {/* Sheet Header */}
+        <div className="rx-sheet-header">
+          {(() => {
+            const titleText = (docBrand?.hospital_title || "").trim();
+            const tLen = titleText.length;
+            const rxFontSize = tLen > 45 ? "15px" : tLen > 32 ? "18px" : tLen > 22 ? "21px" : "24px";
+            const hasLogo = !!docBrand?.logo?.data_uri;
+            const align = docBrand?.logo_alignment || "left";
+            const titleCol = (
+              <div className="rx-sheet-title-col" style={{ flex: 1, minWidth: 0, textAlign: hasLogo && !titleText ? "left" : "center", alignItems: "center" }}>
+                <div className="rx-sheet-brand-name" style={{ fontSize: rxFontSize, wordBreak: "break-word", whiteSpace: "pre-line" }}>
+                  {titleText ? titleText : <>Hosp<span className="brand-red">AI</span></>}
+                </div>
+                {!titleText && <div className="rx-sheet-brand-sub">MULTISPECIALITY HOSPITAL & RESEARCH CENTRE</div>}
+              </div>
+            );
+            if (!hasLogo) {
+              if (titleText) return <div className="rx-sheet-logo-group" style={{ width: "100%", justifyContent: "center" }}>{titleCol}</div>;
+              return (
+                <div className="rx-sheet-logo-group">
+                  <BrandLogo className="brand-logo-img" />
+                  {titleCol}
+                </div>
+              );
+            }
+            const [lw, lh] = fitMm(docBrand!.logo!.width_px, docBrand!.logo!.height_px, docBrand!.logo_box_mm[0], docBrand!.logo_box_mm[1], docBrand!.auto_fit_scaling);
+            const safeOffsetY = Math.max(docBrand!.logo_offset_y_mm ?? 0, -2.5);
+            const logoImg = (
+              <img
+                src={docBrand!.logo!.data_uri}
+                alt={docBrand!.hospital_title || "Hospital logo"}
+                style={{ display: "block", width: `${lw}mm`, height: `${lh}mm`, maxWidth: "100%", objectFit: "contain", position: "relative", left: `${docBrand!.logo_offset_x_mm ?? 0}mm`, top: `${safeOffsetY}mm` }}
+              />
+            );
+            const slot = (justify: string, visible: boolean) => (
+              <div style={{ flexShrink: 0, width: `${lw}mm`, display: "flex", alignItems: "center", justifyContent: justify, overflow: "visible", visibility: visible ? "visible" : "hidden" }}>
+                {visible ? logoImg : null}
+              </div>
+            );
+            const wrap: React.CSSProperties = { width: "100%", display: "flex", alignItems: "center", gap: "3mm", padding: "2.5mm 0", overflow: "visible" };
+            if (!titleText) {
+              const j = align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start";
+              return <div style={{ ...wrap, justifyContent: j }}>{logoImg}</div>;
+            }
+            if (align === "center") {
+              return <div style={{ ...wrap, flexDirection: "column", justifyContent: "center" }}>{logoImg}{titleCol}</div>;
+            }
+            if (align === "right") {
+              return <div style={{ ...wrap, justifyContent: "space-between" }}>{slot("flex-start", false)}{titleCol}{slot("flex-end", true)}</div>;
+            }
+            return <div style={{ ...wrap, justifyContent: "space-between" }}>{slot("flex-start", true)}{titleCol}{slot("flex-end", false)}</div>;
+          })()}
+        </div>
+
+        <div className="rx-sheet-divider"></div>
+
+        {/* Patient & Doctor Meta Grid */}
+        <div className="rx-sheet-meta-grid">
+          <div className="meta-item">
+            <span className="meta-lbl">Patient Name</span>
+            <span className="meta-sep">:</span>
+            <span className="meta-val" style={{ fontWeight: 800, color: "#102a43" }}>
+              {opts.patientName || "—"}
+            </span>
+          </div>
+          <div className="meta-item">
+            <span className="meta-lbl">Date & Time</span>
+            <span className="meta-sep">:</span>
+            <span className="meta-val">{opts.dateTimeText}</span>
+          </div>
+          <div className="meta-item">
+            <span className="meta-lbl">UHID</span>
+            <span className="meta-sep">:</span>
+            <span className="meta-val" style={{ fontWeight: 700 }}>
+              {opts.patientUhid || "—"}
+            </span>
+          </div>
+          <div className="meta-item">
+            <span className="meta-lbl">Token / Queue</span>
+            <span className="meta-sep">:</span>
+            <span className="meta-val">{opts.tokenText}</span>
+          </div>
+          <div className="meta-item">
+            <span className="meta-lbl">Age / Gender</span>
+            <span className="meta-sep">:</span>
+            <span className="meta-val">{opts.ageGenderText}</span>
+          </div>
+          <div className="meta-item">
+            <span className="meta-lbl">Doctor</span>
+            <span className="meta-sep">:</span>
+            <span className="meta-val" style={{ fontWeight: 700, color: "#0369a1" }}>
+              {opts.doctorName || "—"}
+            </span>
+          </div>
+          <div className="meta-item">
+            <span className="meta-lbl">Department</span>
+            <span className="meta-sep">:</span>
+            <span className="meta-val">{opts.department || "—"}</span>
+          </div>
+          <div className="meta-item">
+            <span className="meta-lbl">Diagnosis</span>
+            <span className="meta-sep">:</span>
+            <span className="meta-val" style={{ fontWeight: 700 }}>
+              {opts.diagnosis || "Under Evaluation"}
+            </span>
+          </div>
+        </div>
+
+        <div style={{ height: "1px", background: "#e2e8f0", margin: "6px 0 10px" }}></div>
+
+        {/* Vitals summary if recorded */}
+        {(v.bp || v.pulse || v.temp || v.weight || v.spo2) ? (
+          <div
+            style={{
+              fontSize: "11px",
+              color: "#475569",
+              background: "#f8fafc",
+              padding: "4px 8px",
+              borderRadius: "4px",
+              display: "flex",
+              gap: "16px",
+              marginBottom: "8px",
+            }}
+          >
+            {v.bp && <span><strong>BP:</strong> {v.bp}</span>}
+            {v.pulse && <span><strong>Pulse:</strong> {v.pulse}</span>}
+            {v.temp && <span><strong>Temp:</strong> {v.temp}</span>}
+            {v.weight && <span><strong>Wt:</strong> {v.weight}</span>}
+            {v.spo2 && <span><strong>SpO2:</strong> {v.spo2}</span>}
+          </div>
+        ) : null}
+
+        {/* Recent Lab Parameters if recorded */}
+        {(l.fbs || l.ppbs || l.hba1c || l.tchol || l.ldl || l.tgl || l.vitd) ? (
+          <div
+            className="rx-sheet-labs-box"
+            style={{
+              fontSize: "11px",
+              color: "#0f172a",
+              background: "#f8fafc",
+              border: "1px solid #cbd5e1",
+              padding: "5px 10px",
+              borderRadius: "4px",
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: "12px",
+              marginBottom: "8px",
+            }}
+          >
+            <span style={{ fontWeight: 700, color: "#0369a1", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+              <span>🔬</span> Recent Lab Parameters:
+            </span>
+            {l.fbs && <span><strong>FBS:</strong> {l.fbs} <span style={{ fontSize: "10px", color: "#64748b" }}>mg/dL</span></span>}
+            {l.ppbs && <span><strong>PPBS:</strong> {l.ppbs} <span style={{ fontSize: "10px", color: "#64748b" }}>mg/dL</span></span>}
+            {l.hba1c && <span><strong>HbA1c:</strong> {l.hba1c}<span style={{ fontSize: "10px", color: "#64748b" }}>%</span></span>}
+            {l.tchol && <span><strong>T. Chol:</strong> {l.tchol} <span style={{ fontSize: "10px", color: "#64748b" }}>mg/dL</span></span>}
+            {l.ldl && <span><strong>LDL:</strong> {l.ldl} <span style={{ fontSize: "10px", color: "#64748b" }}>mg/dL</span></span>}
+            {l.tgl && <span><strong>TGL:</strong> {l.tgl} <span style={{ fontSize: "10px", color: "#64748b" }}>mg/dL</span></span>}
+            {l.vitd && <span><strong>Vit-D:</strong> {l.vitd} <span style={{ fontSize: "10px", color: "#64748b" }}>ng/mL</span></span>}
+          </div>
+        ) : null}
+
+        {/* Rx Symbol */}
+        <div className="rx-sheet-symbol">℞</div>
+
+        {/* Medicines Box */}
+        <div className="rx-sheet-meds-box">
+          <table className="rx-sheet-table">
+            <thead>
+              <tr>
+                <th style={{ width: "30px", textAlign: "center" }}>#</th>
+                <th style={{ textAlign: "left" }}>Medicine / Formulation</th>
+                <th style={{ width: "85px" }}>Dosage</th>
+                <th style={{ width: "110px" }}>Frequency</th>
+                <th style={{ width: "80px" }}>Duration</th>
+                <th style={{ textAlign: "left" }}>Instructions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {validMeds.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: "center", padding: "16px", color: "#94a3b8" }}>
+                    No medicines added yet.
+                  </td>
+                </tr>
+              ) : (
+                validMeds.map((med, idx) => (
+                  <tr key={med.id || `med-row-${idx}`}>
+                    <td style={{ textAlign: "center", fontWeight: 700 }}>{idx + 1}</td>
+                    <td style={{ fontWeight: 700 }}>{med.medicine_name}</td>
+                    <td>{med.dosage || ""}</td>
+                    <td>{med.frequency || ""}</td>
+                    <td>{med.duration || ""}</td>
+                    <td style={{ fontStyle: "italic", color: "#475569" }}>{med.instructions || ""}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Lab Investigations */}
+        {opts.labTests && (
+          <div style={{ margin: "8px 0", fontSize: "11.5px" }}>
+            <strong style={{ color: "#102a43" }}>Investigations Advised:</strong>{" "}
+            <span style={{ color: "#334e68" }}>{opts.labTests}</span>
+          </div>
+        )}
+
+        {/* Clinical Advice */}
+        {opts.advice && opts.advice.trim() ? (
+          <div className="rx-sheet-advice">
+            <div className="advice-title">Doctor's Advice & Guidelines:</div>
+            <ul className="advice-list">
+              {opts.advice.split("\n").filter(Boolean).map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {/* Follow-up date */}
+        {opts.followUpDate && (
+          <div style={{ marginTop: "10px", fontSize: "11.5px", fontWeight: 700, color: "#0369a1" }}>
+            Review / Follow-up Visit on: {opts.followUpDate} (or earlier SOS)
+          </div>
+        )}
+
+        {/* Doctor Details Block */}
+        <div className="rx-sheet-signature-block">
+          <div className="sig-name">{opts.doctorName}</div>
+          <div className="sig-dept">{opts.department}</div>
+          <div className="sig-reg">Reg. No: TSMC-48291 • {docBrand?.hospital_title || "HospAI"} HMS</div>
+        </div>
+
+        {/* Footer */}
+        <div className="rx-sheet-footer">
+          This is a computer generated electronic prescription. Valid across {docBrand?.hospital_title || "HospAI"} Pharmacy and Diagnostic Labs.
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="doctor-rx-page-root">
       {/* Print Styles for clean A4 paper output */}
       <style>{`
+        .doctor-rx-older-print-host {
+          display: none;
+        }
         @media print {
           body * {
             visibility: hidden;
           }
-          .doctor-rx-sheet, .doctor-rx-sheet * {
+          .doctor-rx-older-print-host {
+            display: block !important;
+            position: static !important;
+            width: 100% !important;
+            visibility: visible !important;
+          }
+          .doctor-rx-sheet:not(.doctor-rx-sheet--print-hidden),
+          .doctor-rx-sheet:not(.doctor-rx-sheet--print-hidden) * {
             visibility: visible;
+          }
+          .doctor-rx-sheet--print-hidden {
+            display: none !important;
           }
           .doctor-rx-sheet {
             position: absolute;
@@ -1747,8 +2017,10 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             top: 0;
             width: 100% !important;
             max-width: 100% !important;
+            min-height: calc(100vh - 2px) !important;
+            box-sizing: border-box !important;
             margin: 0 !important;
-            padding: 24px !important;
+            padding: 16px 24px 6px !important;
             box-shadow: none !important;
             border: none !important;
             -webkit-print-color-adjust: exact;
@@ -1756,8 +2028,11 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
           }
           .doctor-rx-top-header,
           .doctor-rx-queue-section,
+          .doctor-rx-queue-card,
+          .doctor-rx-older-section,
           .doctor-rx-layout-split > :first-child,
           .doctor-rx-actions-row,
+          .doctor-rx-actions-card,
           .doctor-rx-preview-header,
           .doctor-rx-sub-header {
             display: none !important;
@@ -1769,9 +2044,13 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       {/* Top Header */}
       <div className="doctor-rx-top-header">
         <div>
+          <div className="doctor-rx-breadcrumbs" style={{ marginBottom: "4px" }}>
+            <span>OP Management</span> &rsaquo; <span>OPD Queue</span> &rsaquo;{" "}
+            <span>Doctor Prescription {appointmentToken ? `(#Token ${appointmentToken})` : ""}</span>
+          </div>
           <h1 className="doctor-rx-main-title">Doctor Prescription & Consultation</h1>
           <p className="doctor-rx-subtitle">
-            OPD Live Consultation Workstation • Issue Branded Prescriptions & Complete Queued Visits
+            OPD Live Consultation Workbench — Issue branded prescriptions and complete queued visits
           </p>
         </div>
 
@@ -1784,18 +2063,17 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               title="Navigate to Queue Management module"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" y1="14" x2="21" y2="3" />
               </svg>
-              <span>View Queue Management</span>
+              <span>Open Queue Management</span>
             </button>
           )}
 
           <div className="doctor-rx-profile-pill" title="Active Consulting Doctor">
             <div className="doctor-rx-profile-avatar">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
@@ -1808,26 +2086,21 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
         </div>
       </div>
 
-      {/* Breadcrumb Navigation & Stepper */}
+      {/* Compact Workflow Stepper */}
       <div className="doctor-rx-sub-header">
-        <div className="doctor-rx-breadcrumbs">
-          <span>OP Management</span> &gt; <span>OPD Queue</span> &gt;{" "}
-          <span>Doctor Prescription {appointmentToken ? `(#Token ${appointmentToken})` : ""}</span>
-        </div>
-
         <div className="doctor-rx-stepper">
           <div className={`doctor-rx-step ${activeQueueItem ? "completed" : "active"}`}>
-            <span className="doctor-rx-step-circle">①</span>
+            <span className="doctor-rx-step-num">1</span>
             <span>Select Queued Patient</span>
           </div>
-          <span className="doctor-rx-step-line"></span>
+          <span className="doctor-rx-step-sep" aria-hidden="true">&rsaquo;</span>
           <div className={`doctor-rx-step ${activeQueueItem && diagnosis ? "completed" : activeQueueItem ? "active" : ""}`}>
-            <span className="doctor-rx-step-circle">②</span>
+            <span className="doctor-rx-step-num">2</span>
             <span>Clinical Diagnosis & Rx</span>
           </div>
-          <span className="doctor-rx-step-line"></span>
+          <span className="doctor-rx-step-sep" aria-hidden="true">&rsaquo;</span>
           <div className={`doctor-rx-step ${activeQueueItem?.status === "Completed" ? "completed" : ""}`}>
-            <span className="doctor-rx-step-circle">③</span>
+            <span className="doctor-rx-step-num">3</span>
             <span>Complete Consultation</span>
           </div>
         </div>
@@ -1836,200 +2109,98 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       {/* =========================================================================
           PATIENT QUEUE WORKLIST SECTION (PROMINENT OPD QUEUE DISPLAY)
           ========================================================================= */}
-      <div
-        className="doctor-rx-card"
-        style={{
-          marginBottom: "20px",
-          background: "#ffffff",
-          border: "1px solid #bae6fd",
-          borderRadius: "12px",
-          boxShadow: "0 2px 8px rgba(2, 132, 199, 0.06)",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            paddingBottom: isQueueCollapsed ? "0" : "12px",
-            borderBottom: isQueueCollapsed ? "none" : "1.5px solid #f0f4f8",
-            flexWrap: "wrap",
-            gap: "10px",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <div
-              style={{
-                width: "32px",
-                height: "32px",
-                borderRadius: "8px",
-                background: "#e0f2fe",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#0284c7",
+      <section aria-label="OPD patient queue" className="doctor-rx-queue-card">
+        <div className="doctor-rx-queue-head">
+          <div className="doctor-rx-queue-title-group">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <h2 className="doctor-rx-queue-title">
+              {topViewMode === "queue" ? "OPD Patient Queue" : "All Registered Patients Directory"}
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setTopViewMode("queue");
+                setQueueStatusFilter("ALL");
               }}
+              className={`doctor-rx-queue-pill doctor-rx-queue-pill--primary ${topViewMode === "queue" && queueStatusFilter === "ALL" ? "is-active" : ""}`}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <rect x="3" y="4" width="18" height="18" rx="2" />
-                <line x1="16" y1="2" x2="16" y2="6" />
-                <line x1="8" y1="2" x2="8" y2="6" />
-                <line x1="3" y1="10" x2="21" y2="10" />
-                <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" />
-              </svg>
-            </div>
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "2px" }}>
-                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 800, color: "#102a43", letterSpacing: "-0.01em" }}>
-                  {topViewMode === "queue" ? `OPD Patient Queue (${selectedDate})` : `All Registered Patients Directory (${registeredPatients.length})`}
-                </h3>
-                <div style={{ display: "inline-flex", background: "#f1f5f9", padding: "2px", borderRadius: "6px", border: "1px solid #cbd5e1" }}>
-                  <button
-                    type="button"
-                    onClick={() => setTopViewMode("queue")}
-                    style={{
-                      padding: "3px 10px",
-                      borderRadius: "4px",
-                      fontSize: "11.5px",
-                      fontWeight: topViewMode === "queue" ? 700 : 500,
-                      cursor: "pointer",
-                      border: "none",
-                      background: topViewMode === "queue" ? "#0284c7" : "transparent",
-                      color: topViewMode === "queue" ? "#ffffff" : "#475569",
-                      transition: "all 0.15s ease",
-                    }}
-                  >
-                    Today's OPD Queue ({queue.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTopViewMode("directory")}
-                    style={{
-                      padding: "3px 10px",
-                      borderRadius: "4px",
-                      fontSize: "11.5px",
-                      fontWeight: topViewMode === "directory" ? 700 : 500,
-                      cursor: "pointer",
-                      border: "none",
-                      background: topViewMode === "directory" ? "#0284c7" : "transparent",
-                      color: topViewMode === "directory" ? "#ffffff" : "#475569",
-                      transition: "all 0.15s ease",
-                    }}
-                  >
-                    All Registered Patients (UHID) ({registeredPatients.length})
-                  </button>
-                </div>
-              </div>
-              <span style={{ fontSize: "12px", color: "#627d98" }}>
-                {topViewMode === "queue"
-                  ? "Patients waiting or consulting today. Click any card to load their prescription."
-                  : "Complete directory of registered hospital patients. Choose any patient by UHID to prescribe directly."}
-              </span>
-            </div>
+              Today · {queueCounts.all} Active
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTopViewMode("queue");
+                setQueueStatusFilter("In Consultation");
+              }}
+              className={`doctor-rx-queue-pill doctor-rx-queue-pill--neutral ${topViewMode === "queue" && queueStatusFilter === "In Consultation" ? "is-active" : ""}`}
+            >
+              In Consultation: {queueCounts.inConsultation}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTopViewMode("queue");
+                setQueueStatusFilter("Waiting");
+              }}
+              className={`doctor-rx-queue-pill doctor-rx-queue-pill--warning ${topViewMode === "queue" && queueStatusFilter === "Waiting" ? "is-active" : ""}`}
+            >
+              Waiting: {queueCounts.waiting}
+            </button>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            {/* Status counts badges */}
-            <div style={{ display: "flex", gap: "6px" }}>
-              <button
-                type="button"
-                onClick={() => setQueueStatusFilter("In Consultation")}
-                style={{
-                  background: queueStatusFilter === "In Consultation" ? "#e0f2fe" : "#f8fafc",
-                  color: queueStatusFilter === "In Consultation" ? "#0369a1" : "#64748b",
-                  border: queueStatusFilter === "In Consultation" ? "1.5px solid #0284c7" : "1px solid #e2e8f0",
-                  borderRadius: "20px",
-                  padding: "4px 10px",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "4px",
-                }}
-              >
-                <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#0284c7" }}></span>
-                In Consultation: <strong>{queueCounts.inConsultation}</strong>
-              </button>
+          <div className="doctor-rx-queue-actions">
+            <button
+              type="button"
+              onClick={() => {
+                setTopViewMode("queue");
+                setQueueStatusFilter(queueStatusFilter === "Waiting" ? "ALL" : "Waiting");
+              }}
+              className={`doctor-rx-queue-btn ${topViewMode === "queue" && queueStatusFilter === "Waiting" ? "is-active" : ""}`}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <span>
+                {queueStatusFilter === "Waiting" ? `Show All (${queueCounts.all})` : `View Waiting (${queueCounts.waiting})`}
+              </span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => setQueueStatusFilter("Waiting")}
-                style={{
-                  background: queueStatusFilter === "Waiting" ? "#fef3c7" : "#f8fafc",
-                  color: queueStatusFilter === "Waiting" ? "#b45309" : "#64748b",
-                  border: queueStatusFilter === "Waiting" ? "1.5px solid #f59e0b" : "1px solid #e2e8f0",
-                  borderRadius: "20px",
-                  padding: "4px 10px",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "4px",
-                }}
-              >
-                <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#f59e0b" }}></span>
-                Waiting: <strong>{queueCounts.waiting}</strong>
-              </button>
+            <button
+              type="button"
+              onClick={() => setTopViewMode(topViewMode === "directory" ? "queue" : "directory")}
+              className={`doctor-rx-queue-btn ${topViewMode === "directory" ? "is-active" : ""}`}
+            >
+              <span>
+                {topViewMode === "directory"
+                  ? `Back to Queue (${queue.length})`
+                  : `Registered (${registeredPatients.length})`}
+              </span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => setQueueStatusFilter("ALL")}
-                style={{
-                  background: queueStatusFilter === "ALL" ? "#f1f5f9" : "#ffffff",
-                  color: "#334155",
-                  border: queueStatusFilter === "ALL" ? "1.5px solid #94a3b8" : "1px solid #e2e8f0",
-                  borderRadius: "20px",
-                  padding: "4px 10px",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
-                All Active: <strong>{queueCounts.all}</strong>
-              </button>
-            </div>
-
-            {/* Quick Next Patient CTA */}
             <button
               type="button"
               onClick={handleNextPatient}
-              style={{
-                background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: "6px",
-                padding: "6px 14px",
-                fontSize: "12.5px",
-                fontWeight: 700,
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-              }}
+              className="doctor-rx-queue-btn doctor-rx-queue-btn--primary"
             >
-              <span>Next Patient</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <polyline points="9 18 15 12 9 6" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
               </svg>
+              <span>Call Next Patient</span>
             </button>
 
-            {/* Refresh Queue */}
             <button
               type="button"
               onClick={fetchLiveQueue}
               disabled={loadingQueue}
               title="Refresh Queue"
-              style={{
-                background: "#ffffff",
-                border: "1px solid #cbd5e1",
-                borderRadius: "6px",
-                padding: "6px 10px",
-                fontSize: "12px",
-                cursor: "pointer",
-                color: "#475569",
-              }}
+              className="doctor-rx-queue-icon-btn"
             >
               <svg
                 width="14"
@@ -2044,40 +2215,38 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               </svg>
             </button>
 
-            {/* Collapse toggle */}
             <button
               type="button"
               onClick={() => setIsQueueCollapsed(!isQueueCollapsed)}
-              style={{
-                background: "transparent",
-                border: "none",
-                fontSize: "12px",
-                color: "#64748b",
-                cursor: "pointer",
-                padding: "4px",
-              }}
+              title={isQueueCollapsed ? "Show Queue" : "Hide Queue"}
+              className="doctor-rx-queue-icon-btn"
             >
-              {isQueueCollapsed ? "Show Queue ▼" : "Hide Queue ▲"}
+              {isQueueCollapsed ? "▼" : "▲"}
             </button>
           </div>
         </div>
 
         {/* Queue filter controls & cards */}
         {!isQueueCollapsed && (
-          <div style={{ paddingTop: "12px" }}>
-            <div
-              style={{
-                display: "flex",
-                gap: "10px",
-                marginBottom: "12px",
-                alignItems: "center",
-                flexWrap: "wrap",
-              }}
-            >
-              <div style={{ position: "relative", flex: "1", minWidth: "180px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+            <div className="doctor-rx-queue-filters">
+              <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#5F6D7E"
+                  strokeWidth="2"
+                  style={{ position: "absolute", left: "10px", pointerEvents: "none" }}
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
                 <input
                   type="text"
-                  placeholder={topViewMode === "queue" ? "Search today's queue by token, UHID, name, or phone..." : "Search registered patients by UHID, name, or phone..."}
+                  aria-label="Search queue"
+                  placeholder={topViewMode === "queue" ? "Search queue by token, UHID, name, or phone..." : "Search registered patients by UHID, name, or phone..."}
                   value={queueSearch}
                   onChange={(e) => setQueueSearch(e.target.value)}
                   onKeyDown={(e) => {
@@ -2088,28 +2257,9 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                       }
                     }
                   }}
-                  style={{
-                    width: "100%",
-                    padding: "7px 30px 7px 30px",
-                    borderRadius: "6px",
-                    border: "1px solid #cbd5e1",
-                    fontSize: "12.5px",
-                    outline: "none",
-                    boxSizing: "border-box",
-                  }}
+                  className="doctor-rx-queue-filter-input"
+                  style={{ paddingLeft: "32px", paddingRight: queueSearch ? "28px" : "10px" }}
                 />
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#94a3b8"
-                  strokeWidth="2"
-                  style={{ position: "absolute", left: "9px", top: "50%", transform: "translateY(-50%)" }}
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
                 {queueSearch && (
                   <button
                     type="button"
@@ -2118,14 +2268,12 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                     style={{
                       position: "absolute",
                       right: "8px",
-                      top: "50%",
-                      transform: "translateY(-50%)",
                       background: "none",
                       border: "none",
-                      color: "#94a3b8",
+                      color: "#5F6D7E",
                       cursor: "pointer",
                       padding: "2px 5px",
-                      fontSize: "13px",
+                      fontSize: "12px",
                       fontWeight: 700,
                     }}
                   >
@@ -2136,61 +2284,40 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
 
               <input
                 type="date"
+                aria-label="Queue date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                style={{
-                  padding: "6px 8px",
-                  borderRadius: "6px",
-                  border: "1px solid #cbd5e1",
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  color: "#334155",
-                }}
+                className="doctor-rx-queue-filter-input"
+                style={{ fontVariantNumeric: "tabular-nums" }}
               />
 
-              {departmentsList.length > 0 && (
-                <select
-                  value={selectedDepartment}
-                  onChange={(e) => setSelectedDepartment(e.target.value)}
-                  style={{
-                    padding: "6px 8px",
-                    borderRadius: "6px",
-                    border: "1px solid #cbd5e1",
-                    fontSize: "12px",
-                    color: "#334155",
-                    background: "#ffffff",
-                  }}
-                >
-                  <option value="All Departments">All Departments</option>
-                  {departmentsList.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <select
+                aria-label="Filter by department"
+                value={selectedDepartment}
+                onChange={(e) => setSelectedDepartment(e.target.value)}
+                className="doctor-rx-queue-filter-select"
+              >
+                <option value="All Departments">All Departments</option>
+                {departmentsList.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
 
-              {doctorsList.length > 0 && (
-                <select
-                  value={selectedDoctor}
-                  onChange={(e) => setSelectedDoctor(e.target.value)}
-                  style={{
-                    padding: "6px 8px",
-                    borderRadius: "6px",
-                    border: "1px solid #cbd5e1",
-                    fontSize: "12px",
-                    color: "#334155",
-                    background: "#ffffff",
-                  }}
-                >
-                  <option value="All Doctors">All Doctors</option>
-                  {doctorsList.map((doc) => (
-                    <option key={doc} value={doc}>
-                      {doc}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <select
+                aria-label="Filter by doctor"
+                value={selectedDoctor}
+                onChange={(e) => setSelectedDoctor(e.target.value)}
+                className="doctor-rx-queue-filter-select"
+              >
+                <option value="All Doctors">All Doctors</option>
+                {doctorsList.map((doc) => (
+                  <option key={doc} value={doc}>
+                    {doc}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Queue Cards or Registered Patients Directory */}
@@ -2240,7 +2367,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                   <div
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+                      gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 240px), 1fr))",
                       gap: "12px",
                       maxHeight: "310px",
                       overflowY: "auto",
@@ -2408,7 +2535,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 240px), 1fr))",
                   gap: "12px",
                   maxHeight: "310px",
                   overflowY: "auto",
@@ -2529,7 +2656,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             )}
           </div>
         )}
-      </div>
+      </section>
 
       {/* =========================================================================
           MAIN 2-COLUMN SPLIT SCREEN: LEFT = PRESCRIPTION FORM, RIGHT = LIVE A4 PREVIEW
@@ -2537,109 +2664,129 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
       <div className="doctor-rx-layout-split">
         {/* LEFT COLUMN: Clinical Inputs & Prescription Form */}
         <div>
-          {/* Active Patient Identity Card */}
-          <div className="doctor-rx-card" style={{ marginBottom: "16px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <span
-                  style={{
-                    background: appointmentToken ? "#0284c7" : "#64748b",
-                    color: "#ffffff",
-                    fontWeight: 800,
-                    fontSize: "13px",
-                    padding: "4px 10px",
-                    borderRadius: "6px",
-                  }}
-                >
-                  {appointmentToken ? `Token #${appointmentToken}` : "Patient"}
-                </span>
-                <h3 className="doctor-rx-card-title" style={{ margin: 0 }}>
-                  {patientName || "Select a Patient from Queue"}
-                </h3>
-              </div>
-
-              {activeQueueItem && (
-                <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-                  <span style={{ fontSize: "12px", color: "#64748b" }}>Status:</span>
+          {/* Card 1: Patient Identification & Visit Details */}
+          <section className="doctor-rx-card" style={{ marginBottom: "16px" }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                paddingBottom: "10px",
+                marginBottom: "14px",
+                borderBottom: "1px solid #D5DEE7",
+                flexWrap: "wrap",
+                gap: "8px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", minWidth: 0 }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <h2 className="doctor-rx-card-title" style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "#181C1C" }}>
+                  Patient &amp; Visit Details
+                </h2>
+                {appointmentToken && (
                   <span
                     style={{
-                      fontSize: "12px",
+                      background: "#D4E4F5",
+                      color: "#1B3B5A",
                       fontWeight: 700,
-                      padding: "3px 10px",
-                      borderRadius: "14px",
+                      fontSize: "11.5px",
+                      padding: "2px 8px",
+                      borderRadius: "999px",
+                    }}
+                  >
+                    Token #{appointmentToken}
+                  </span>
+                )}
+                {activeQueueItem && (
+                  <span
+                    style={{
+                      fontSize: "11.5px",
+                      fontWeight: 600,
+                      padding: "2px 8px",
+                      borderRadius: "999px",
                       background:
                         activeQueueItem.status === "Completed"
-                          ? "#dcfce7"
+                          ? "#DCFCE7"
                           : activeQueueItem.status === "In Consultation"
-                          ? "#e0f2fe"
-                          : "#fef3c7",
+                          ? "#D4E4F5"
+                          : "#FEF3C7",
                       color:
                         activeQueueItem.status === "Completed"
-                          ? "#15803d"
+                          ? "#15803D"
                           : activeQueueItem.status === "In Consultation"
-                          ? "#0369a1"
-                          : "#b45309",
+                          ? "#1B3B5A"
+                          : "#78350F",
                     }}
                   >
                     {activeQueueItem.status}
                   </span>
-                </div>
-              )}
+                )}
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <label
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "5px",
+                    padding: "5px 10px",
+                    borderRadius: "6px",
+                    border: "1px solid #D5DEE7",
+                    background: "#EFF3F7",
+                    color: ocrScanning ? "#5F6D7E" : "#1B3B5A",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    cursor: ocrScanning ? "not-allowed" : "pointer",
+                  }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3M7 12h10" />
+                  </svg>
+                  <span>{ocrScanning ? "Scanning…" : "Scan Prescription"}</span>
+                  <input
+                    type="file"
+                    accept="image/*,.tif,.tiff,.bmp,.webp,.gif"
+                    disabled={ocrScanning}
+                    style={{ display: "none" }}
+                    onChange={(e) => {
+                      void handleOcrUpload(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => setPatientDirectoryModalOpen(true)}
+                  className="doctor-rx-queue-btn"
+                  style={{ padding: "5px 10px", fontSize: "12px" }}
+                >
+                  <span>Registered Patients ({registeredPatients.length})</span>
+                </button>
+              </div>
             </div>
 
-            {/* Quick manual search for walk-in patients */}
-            <form onSubmit={handleSearchRegisteredPatients} style={{ display: "flex", gap: "8px", marginBottom: "14px", flexWrap: "wrap" }}>
-              <div style={{ position: "relative", flex: 1, minWidth: "240px" }}>
-                <input
-                  type="text"
-                  placeholder="Type registered UHID (e.g. 0001, PAT-2026...), Name or Phone..."
-                  value={patientSearchTerm}
-                  onChange={(e) => handleLiveSearchRegistered(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "8px 12px",
-                    borderRadius: "6px",
-                    border: "1.5px solid #94a3b8",
-                    fontSize: "12.5px",
-                    outline: "none",
-                    boxSizing: "border-box",
-                  }}
-                />
-              </div>
+            {/* Quick Lookup Bar */}
+            <form onSubmit={handleSearchRegisteredPatients} style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
+              <input
+                type="text"
+                aria-label="Lookup registered patient"
+                placeholder="Type registered UHID (e.g. 0001, PAT-2026...), Name, or Phone..."
+                value={patientSearchTerm}
+                onChange={(e) => handleLiveSearchRegistered(e.target.value)}
+                className="doctor-rx-input"
+                style={{ flex: 1, minWidth: 0, padding: "7px 10px", fontSize: "12.5px" }}
+              />
               <button
                 type="submit"
                 disabled={searchingPatient}
-                style={{
-                  background: "#0284c7",
-                  color: "#ffffff",
-                  border: "none",
-                  borderRadius: "6px",
-                  padding: "0 14px",
-                  fontSize: "12.5px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
+                className="doctor-rx-queue-btn doctor-rx-queue-btn--primary"
+                style={{ padding: "7px 14px", fontSize: "12.5px", flexShrink: 0 }}
               >
                 {searchingPatient ? "Searching..." : "Search"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPatientDirectoryModalOpen(true)}
-                style={{
-                  background: "#f0fdf4",
-                  color: "#166534",
-                  border: "1.5px solid #86efac",
-                  borderRadius: "6px",
-                  padding: "6px 14px",
-                  fontSize: "12.5px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                }}
-              >
-                <span>👥 Choose from Registered Patients ({registeredPatients.length})</span>
               </button>
             </form>
 
@@ -2705,27 +2852,9 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             {/* Patient Meta Fields */}
             <div className="doctor-rx-grid-3">
               <div className="doctor-rx-field" style={{ position: "relative" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-                  <label style={{ margin: 0 }}>
-                    Patient UHID <span className="req">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setPatientDirectoryModalOpen(true)}
-                    style={{
-                      background: "#e0f2fe",
-                      color: "#0369a1",
-                      border: "1px solid #bae6fd",
-                      borderRadius: "4px",
-                      padding: "1px 6px",
-                      fontSize: "10.5px",
-                      fontWeight: 700,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Select UHID 🔍
-                  </button>
-                </div>
+                <label>
+                  Patient UHID <span className="req">*</span>
+                </label>
                 <input
                   type="text"
                   className="doctor-rx-input"
@@ -2887,72 +3016,9 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                 />
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* OCR Upload Card: scan a prescription image to auto-fill the consultation */}
-          <div
-            className="doctor-rx-card"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (!ocrScanning) void handleOcrUpload(e.dataTransfer.files?.[0]);
-            }}
-            style={{
-              marginBottom: "16px",
-              border: "1.5px dashed #94a3b8",
-              background: "#f8fafc",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "14px",
-              flexWrap: "wrap",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-              {ocrPreviewUrl ? (
-                <img src={ocrPreviewUrl} alt={ocrFileName} style={{ width: "56px", height: "40px", objectFit: "cover", borderRadius: "6px", border: "1px solid #cbd5e1" }} />
-              ) : (
-                <span style={{ fontSize: "22px" }}>📄</span>
-              )}
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: "13.5px", fontWeight: 700, color: "#102a43" }}>Scan Prescription to Auto-fill</div>
-                <div style={{ fontSize: "12px", color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {ocrScanning
-                    ? `Reading ${ocrFileName} with OCR…`
-                    : ocrFileName
-                      ? `Last scanned: ${ocrFileName}`
-                      : "Upload or drop a prescription / case sheet image (any image format) to fill symptoms, diagnosis, vitals, medicines and advice"}
-                </div>
-              </div>
-            </div>
-            <label
-              style={{
-                height: "34px",
-                padding: "0 16px",
-                borderRadius: "8px",
-                background: ocrScanning ? "#94a3b8" : "#0284c7",
-                color: "#ffffff",
-                fontWeight: 700,
-                fontSize: "13px",
-                display: "inline-flex",
-                alignItems: "center",
-                cursor: ocrScanning ? "not-allowed" : "pointer",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {ocrScanning ? "Scanning…" : "⬆ Upload Image"}
-              <input
-                type="file"
-                accept="image/*,.tif,.tiff,.bmp,.webp,.gif"
-                disabled={ocrScanning}
-                style={{ display: "none" }}
-                onChange={(e) => {
-                  void handleOcrUpload(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-          </div>
+          {/* OCR Upload Card removed: Scan Prescription action is now in Patient & Visit Details header */}
 
           {/* Clinical Assessment & Diagnosis Card */}
           <div className="doctor-rx-card" style={{ marginBottom: "16px" }}>
@@ -3008,7 +3074,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               </div>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "14px" }}>
+            <div className="resp-grid-2" style={{ gap: "12px", marginBottom: "14px" }}>
               <div className="doctor-rx-field">
                 <label>Chief Complaints / Symptoms</label>
                 <input
@@ -3035,7 +3101,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             </div>
 
             {/* Vitals row */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "8px" }}>
+            <div className="resp-grid-5">
               <div className="doctor-rx-field">
                 <label style={{ fontSize: "11px" }}>Blood Pressure</label>
                 <input
@@ -3377,7 +3443,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               />
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: "12px", alignItems: "center" }}>
+            <div className="resp-grid-2" style={{ gap: "12px", alignItems: "center" }}>
               <div className="doctor-rx-field">
                 <label>Follow-up Date</label>
                 <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
@@ -3460,39 +3526,93 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               </div>
             </div>
           </div>
+        </div>
 
-          {/* Action Row */}
-          <div className="doctor-rx-actions-row">
-            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-              {/* PRIMARY ACTION: Complete Consultation */}
-              <button
-                type="button"
-                className="rx-send-btn"
-                disabled={submitting}
-                onClick={() => handleCompleteConsultation(false)}
-                style={{
-                  background: "linear-gradient(135deg, #16a34a 0%, #15803d 100%)",
-                  boxShadow: "0 2px 8px rgba(22, 163, 74, 0.3)",
-                  fontSize: "14px",
-                  padding: "10px 22px",
-                }}
-              >
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                  <polyline points="22 4 12 14.01 9 11.01" />
-                </svg>
-                <span>{submitting ? "Saving & Completing..." : "Complete Consultation"}</span>
-              </button>
+        {/* RIGHT COLUMN: Live Branded A4 Prescription Sheet + Anchored Consultation Actions */}
+        <div className="doctor-rx-preview-column">
+          <div className="doctor-rx-card" style={{ padding: "18px 20px" }}>
+            <div className="doctor-rx-preview-header" style={{ flexWrap: "wrap", gap: "8px" }}>
+              <div>
+                <h2 className="preview-title">Live Rx Sheet</h2>
+                <span style={{ fontSize: "11.5px", color: "#434C56" }}>
+                  Branded A4 Prescription Preview
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="rx-outline-btn"
+                  style={{ padding: "5px 10px", fontSize: "12px" }}
+                  onClick={handleShareWhatsAppPrescription}
+                  title="Send digital prescription summary to patient via WhatsApp"
+                >
+                  <WhatsAppIcon size={14} />
+                  <span>WhatsApp</span>
+                </button>
+                <button
+                  type="button"
+                  className="rx-outline-btn"
+                  style={{ padding: "5px 10px", fontSize: "12px" }}
+                  onClick={() => window.print()}
+                  title="Print official prescription document"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <polyline points="6 9 6 2 18 2 18 9" />
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                    <rect x="6" y="14" width="12" height="8" />
+                  </svg>
+                  <span>Print</span>
+                </button>
+              </div>
+            </div>
 
-              {/* Complete & Print */}
+          {/* The A4 Prescription Document */}
+          {renderPrescriptionSheet({
+            patientName,
+            dateTimeText: `${selectedDate} • ${formatTimeIST(new Date().toISOString())}`,
+            patientUhid,
+            tokenText: appointmentToken ? `#Token ${appointmentToken}` : "OPD Walk-in",
+            ageGenderText: `${patientAge ? `${patientAge} Years` : "—"} / ${patientGender}`,
+            doctorName,
+            department,
+            diagnosis,
+            vitals: { bp: vitalsBp, pulse: vitalsPulse, temp: vitalsTemp, weight: vitalsWeight, spo2: vitalsSpo2 },
+            labs: { fbs: labFbs, ppbs: labPpbs, hba1c: labHba1c, tchol: labTchol, ldl: labLdl, tgl: labTgl, vitd: labVitd },
+            medicines,
+            labTests,
+            advice,
+            followUpDate,
+            extraClass: printingOlderRx ? "doctor-rx-sheet--print-hidden" : "",
+            sheetRef: printSheetRef,
+          })}
+          </div>
+
+          {/* Anchored Consultation Actions Card */}
+          <div className="doctor-rx-card doctor-rx-actions-card" style={{ marginTop: "16px", padding: "16px 20px", display: "flex", flexDirection: "column", gap: "10px" }}>
+            <button
+              type="button"
+              className="rx-send-btn"
+              disabled={submitting}
+              onClick={() => handleCompleteConsultation(false)}
+              style={{ width: "100%", justifyContent: "center", padding: "10px 16px" }}
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+              <span>{submitting ? "Saving & Completing..." : "Complete Consultation"}</span>
+            </button>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
               <button
                 type="button"
                 className="rx-outline-btn"
+                style={{ justifyContent: "center", padding: "8px 10px", fontSize: "12.5px" }}
                 disabled={submitting}
                 onClick={() => handleCompleteConsultation(true)}
                 title="Complete consultation and print prescription"
               >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="6 9 6 2 18 2 18 9" />
                   <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
                   <rect x="6" y="14" width="12" height="8" />
@@ -3500,377 +3620,309 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
                 <span>Complete & Print</span>
               </button>
 
-              {/* Share via WhatsApp */}
               <button
                 type="button"
                 className="rx-outline-btn"
-                style={{
-                  background: "#25D366",
-                  borderColor: "#25D366",
-                  color: "#ffffff",
-                  fontWeight: 700,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                }}
+                style={{ justifyContent: "center", padding: "8px 10px", fontSize: "12.5px", background: "#25D366", borderColor: "#25D366", color: "#ffffff" }}
                 onClick={handleShareWhatsAppPrescription}
                 title="Share electronic prescription to patient via WhatsApp"
               >
-                <WhatsAppIcon size={16} />
-                <span>Share via WhatsApp</span>
+                <WhatsAppIcon size={14} />
+                <span>Share WhatsApp</span>
               </button>
+            </div>
 
-              {/* Save Draft */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
               <button
                 type="button"
                 className="rx-outline-btn"
+                style={{ justifyContent: "center", padding: "8px 10px", fontSize: "12.5px", background: "#EFF3F7" }}
                 disabled={submitting}
                 onClick={handleSaveDraft}
                 title="Save prescription draft without completing"
               >
                 <span>Save Draft</span>
               </button>
-            </div>
 
-            <div style={{ display: "flex", gap: "8px" }}>
               <button
                 type="button"
                 className="rx-outline-btn"
+                style={{ justifyContent: "center", padding: "8px 10px", fontSize: "12.5px", color: "#434C56" }}
                 onClick={clearPrescriptionForm}
               >
-                Clear Form
+                <span>Clear Form</span>
               </button>
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN: Live Branded A4 Prescription Sheet */}
-        <div className="doctor-rx-preview-column">
-          <div className="doctor-rx-preview-header">
-            <div>
-              <h2 className="preview-title">Live Prescription Sheet</h2>
-              <span style={{ fontSize: "12px", color: "#627d98" }}>
-                Branded A4 format • Official HospAI HMS Medical Record
-              </span>
-            </div>
-
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button
-                type="button"
-                className="refresh-preview-btn"
-                style={{
-                  background: "#25D366",
-                  borderColor: "#25D366",
-                  color: "#ffffff",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  fontWeight: 600,
-                }}
-                onClick={handleShareWhatsAppPrescription}
-                title="Send digital prescription summary to patient via WhatsApp"
-              >
-                <WhatsAppIcon size={14} />
-                <span>WhatsApp</span>
-              </button>
-              <button
-                type="button"
-                className="refresh-preview-btn"
-                onClick={() => window.print()}
-                title="Print official prescription document"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="6 9 6 2 18 2 18 9" />
-                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-                  <rect x="6" y="14" width="12" height="8" />
-                </svg>
-                <span>Print Document</span>
-              </button>
-            </div>
-          </div>
-
-          {/* The A4 Prescription Document */}
-          <div className="doctor-rx-sheet" ref={printSheetRef}>
-            {/* Sheet Header */}
-            <div className="rx-sheet-header">
-              {(() => {
-                const titleText = (docBrand?.hospital_title || "").trim();
-                const tLen = titleText.length;
-                const rxFontSize = tLen > 45 ? "15px" : tLen > 32 ? "18px" : tLen > 22 ? "21px" : "24px";
-                const hasLogo = !!docBrand?.logo?.data_uri;
-                const align = docBrand?.logo_alignment || "left";
-                const titleCol = (
-                  <div className="rx-sheet-title-col" style={{ flex: 1, minWidth: 0, textAlign: hasLogo && !titleText ? "left" : "center", alignItems: "center" }}>
-                    <div className="rx-sheet-brand-name" style={{ fontSize: rxFontSize, wordBreak: "break-word", whiteSpace: "pre-line" }}>
-                      {titleText ? titleText : <>Hosp<span className="brand-red">AI</span></>}
-                    </div>
-                    {!titleText && <div className="rx-sheet-brand-sub">MULTISPECIALITY HOSPITAL & RESEARCH CENTRE</div>}
-                  </div>
-                );
-                if (!hasLogo) {
-                  if (titleText) return <div className="rx-sheet-logo-group" style={{ width: "100%", justifyContent: "center" }}>{titleCol}</div>;
-                  return (
-                    <div className="rx-sheet-logo-group">
-                      <BrandLogo className="brand-logo-img" />
-                      {titleCol}
-                    </div>
-                  );
-                }
-                const [lw, lh] = fitMm(docBrand!.logo!.width_px, docBrand!.logo!.height_px, docBrand!.logo_box_mm[0], docBrand!.logo_box_mm[1], docBrand!.auto_fit_scaling);
-                // Negative Y offsets pushed the logo past the top edge and clipped it in print.
-                const safeOffsetY = Math.max(docBrand!.logo_offset_y_mm ?? 0, -2.5);
-                const logoImg = (
-                  <img
-                    src={docBrand!.logo!.data_uri}
-                    alt={docBrand!.hospital_title || "Hospital logo"}
-                    style={{ display: "block", width: `${lw}mm`, height: `${lh}mm`, maxWidth: "100%", objectFit: "contain", position: "relative", left: `${docBrand!.logo_offset_x_mm ?? 0}mm`, top: `${safeOffsetY}mm` }}
-                  />
-                );
-                const slot = (justify: string, visible: boolean) => (
-                  <div style={{ flexShrink: 0, width: `${lw}mm`, display: "flex", alignItems: "center", justifyContent: justify, overflow: "visible", visibility: visible ? "visible" : "hidden" }}>
-                    {visible ? logoImg : null}
-                  </div>
-                );
-                const wrap: React.CSSProperties = { width: "100%", display: "flex", alignItems: "center", gap: "3mm", padding: "2.5mm 0", overflow: "visible" };
-                if (!titleText) {
-                  const j = align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start";
-                  return <div style={{ ...wrap, justifyContent: j }}>{logoImg}</div>;
-                }
-                if (align === "center") {
-                  return <div style={{ ...wrap, flexDirection: "column", justifyContent: "center" }}>{logoImg}{titleCol}</div>;
-                }
-                if (align === "right") {
-                  return <div style={{ ...wrap, justifyContent: "space-between" }}>{slot("flex-start", false)}{titleCol}{slot("flex-end", true)}</div>;
-                }
-                return <div style={{ ...wrap, justifyContent: "space-between" }}>{slot("flex-start", true)}{titleCol}{slot("flex-end", false)}</div>;
-              })()}
-            </div>
-
-            <div className="rx-sheet-divider"></div>
-
-            {/* Patient & Doctor Meta Grid */}
-            <div className="rx-sheet-meta-grid">
-              <div className="meta-item">
-                <span className="meta-lbl">Patient Name</span>
-                <span className="meta-sep">:</span>
-                <span className="meta-val" style={{ fontWeight: 800, color: "#102a43" }}>
-                  {patientName || "—"}
-                </span>
-              </div>
-              <div className="meta-item">
-                <span className="meta-lbl">Date & Time</span>
-                <span className="meta-sep">:</span>
-                <span className="meta-val">
-                  {selectedDate} • {formatTimeIST(new Date().toISOString())}
-                </span>
-              </div>
-              <div className="meta-item">
-                <span className="meta-lbl">UHID</span>
-                <span className="meta-sep">:</span>
-                <span className="meta-val" style={{ fontWeight: 700 }}>
-                  {patientUhid || "—"}
-                </span>
-              </div>
-              <div className="meta-item">
-                <span className="meta-lbl">Token / Queue</span>
-                <span className="meta-sep">:</span>
-                <span className="meta-val">
-                  {appointmentToken ? `#Token ${appointmentToken}` : "OPD Walk-in"}
-                </span>
-              </div>
-              <div className="meta-item">
-                <span className="meta-lbl">Age / Gender</span>
-                <span className="meta-sep">:</span>
-                <span className="meta-val">
-                  {patientAge ? `${patientAge} Years` : "—"} / {patientGender}
-                </span>
-              </div>
-              <div className="meta-item">
-                <span className="meta-lbl">Doctor</span>
-                <span className="meta-sep">:</span>
-                <span className="meta-val" style={{ fontWeight: 700, color: "#0369a1" }}>
-                  {doctorName}
-                </span>
-              </div>
-              <div className="meta-item">
-                <span className="meta-lbl">Department</span>
-                <span className="meta-sep">:</span>
-                <span className="meta-val">{department}</span>
-              </div>
-              <div className="meta-item">
-                <span className="meta-lbl">Diagnosis</span>
-                <span className="meta-sep">:</span>
-                <span className="meta-val" style={{ fontWeight: 700 }}>
-                  {diagnosis || "Under Evaluation"}
-                </span>
-              </div>
-            </div>
-
-            <div style={{ height: "1px", background: "#e2e8f0", margin: "6px 0 10px" }}></div>
-
-            {/* Vitals summary if recorded */}
-            {(vitalsBp || vitalsPulse || vitalsTemp || vitalsWeight || vitalsSpo2) ? (
-              <div
-                style={{
-                  fontSize: "11px",
-                  color: "#475569",
-                  background: "#f8fafc",
-                  padding: "4px 8px",
-                  borderRadius: "4px",
-                  display: "flex",
-                  gap: "16px",
-                  marginBottom: "8px",
-                }}
-              >
-                {vitalsBp && <span><strong>BP:</strong> {vitalsBp}</span>}
-                {vitalsPulse && <span><strong>Pulse:</strong> {vitalsPulse}</span>}
-                {vitalsTemp && <span><strong>Temp:</strong> {vitalsTemp}</span>}
-                {vitalsWeight && <span><strong>Wt:</strong> {vitalsWeight}</span>}
-                {vitalsSpo2 && <span><strong>SpO2:</strong> {vitalsSpo2}</span>}
-              </div>
-            ) : null}
-
-            {/* Recent Lab Parameters if recorded */}
-            {(labFbs || labPpbs || labHba1c || labTchol || labLdl || labTgl || labVitd) ? (
-              <div
-                className="rx-sheet-labs-box"
-                style={{
-                  fontSize: "11px",
-                  color: "#0f172a",
-                  background: "#f8fafc",
-                  border: "1px solid #cbd5e1",
-                  padding: "5px 10px",
-                  borderRadius: "4px",
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  gap: "12px",
-                  marginBottom: "8px",
-                }}
-              >
-                <span style={{ fontWeight: 700, color: "#0369a1", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                  <span>🔬</span> Recent Lab Parameters:
-                </span>
-                {labFbs && (
-                  <span>
-                    <strong>FBS:</strong> {labFbs} <span style={{ fontSize: "10px", color: "#64748b" }}>mg/dL</span>
-                  </span>
-                )}
-                {labPpbs && (
-                  <span>
-                    <strong>PPBS:</strong> {labPpbs} <span style={{ fontSize: "10px", color: "#64748b" }}>mg/dL</span>
-                  </span>
-                )}
-                {labHba1c && (
-                  <span>
-                    <strong>HbA1c:</strong> {labHba1c}<span style={{ fontSize: "10px", color: "#64748b" }}>%</span>
-                  </span>
-                )}
-                {labTchol && (
-                  <span>
-                    <strong>T. Chol:</strong> {labTchol} <span style={{ fontSize: "10px", color: "#64748b" }}>mg/dL</span>
-                  </span>
-                )}
-                {labLdl && (
-                  <span>
-                    <strong>LDL:</strong> {labLdl} <span style={{ fontSize: "10px", color: "#64748b" }}>mg/dL</span>
-                  </span>
-                )}
-                {labTgl && (
-                  <span>
-                    <strong>TGL:</strong> {labTgl} <span style={{ fontSize: "10px", color: "#64748b" }}>mg/dL</span>
-                  </span>
-                )}
-                {labVitd && (
-                  <span>
-                    <strong>Vit-D:</strong> {labVitd} <span style={{ fontSize: "10px", color: "#64748b" }}>ng/mL</span>
-                  </span>
-                )}
-              </div>
-            ) : null}
-
-            {/* Rx Symbol */}
-            <div className="rx-sheet-symbol">℞</div>
-
-            {/* Medicines Box */}
-            <div className="rx-sheet-meds-box">
-              <table className="rx-sheet-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: "30px", textAlign: "center" }}>#</th>
-                    <th style={{ textAlign: "left" }}>Medicine / Formulation</th>
-                    <th style={{ width: "85px" }}>Dosage</th>
-                    <th style={{ width: "110px" }}>Frequency</th>
-                    <th style={{ width: "80px" }}>Duration</th>
-                    <th style={{ textAlign: "left" }}>Instructions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {medicines.filter((m) => m.medicine_name.trim()).length === 0 ? (
-                    <tr>
-                      <td colSpan={6} style={{ textAlign: "center", padding: "16px", color: "#94a3b8" }}>
-                        No medicines added yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    medicines
-                      .filter((m) => m.medicine_name.trim())
-                      .map((med, idx) => (
-                        <tr key={med.id}>
-                          <td style={{ textAlign: "center", fontWeight: 700 }}>{idx + 1}</td>
-                          <td style={{ fontWeight: 700 }}>{med.medicine_name}</td>
-                          <td>{med.dosage}</td>
-                          <td>{med.frequency}</td>
-                          <td>{med.duration}</td>
-                          <td style={{ fontStyle: "italic", color: "#475569" }}>{med.instructions}</td>
-                        </tr>
-                      ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Lab Investigations */}
-            {labTests && (
-              <div style={{ margin: "8px 0", fontSize: "11.5px" }}>
-                <strong style={{ color: "#102a43" }}>Investigations Advised:</strong>{" "}
-                <span style={{ color: "#334e68" }}>{labTests}</span>
-              </div>
-            )}
-
-            {/* Clinical Advice */}
-            {advice.trim() ? (
-              <div className="rx-sheet-advice">
-                <div className="advice-title">Doctor's Advice & Guidelines:</div>
-                <ul className="advice-list">
-                  {advice.split("\n").filter(Boolean).map((line, i) => (
-                    <li key={i}>{line}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {/* Follow-up date */}
-            {followUpDate && (
-              <div style={{ marginTop: "10px", fontSize: "11.5px", fontWeight: 700, color: "#0369a1" }}>
-                Review / Follow-up Visit on: {followUpDate} (or earlier SOS)
-              </div>
-            )}
-
-            {/* Doctor Details Block */}
-            <div className="rx-sheet-signature-block">
-              <div className="sig-name">{doctorName}</div>
-              <div className="sig-dept">{department}</div>
-              <div className="sig-reg">Reg. No: TSMC-48291 • {docBrand?.hospital_title || "HospAI"} HMS</div>
-            </div>
-
-            {/* Footer */}
-            <div className="rx-sheet-footer">
-              This is a computer generated electronic prescription. Valid across {docBrand?.hospital_title || "HospAI"} Pharmacy and Diagnostic Labs.
             </div>
           </div>
         </div>
       </div>
+
+      {/* Saved & Older Prescriptions Section (displayed at bottom instead of autofilling active consultation) */}
+      <section className="doctor-rx-card doctor-rx-older-section" style={{ marginTop: "20px" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            paddingBottom: "10px",
+            marginBottom: "14px",
+            borderBottom: "1px solid #D5DEE7",
+            flexWrap: "wrap",
+            gap: "8px",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="16" y1="13" x2="8" y2="13" />
+              <line x1="16" y1="17" x2="8" y2="17" />
+            </svg>
+            <h2 className="doctor-rx-card-title" style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "#181C1C" }}>
+              Saved &amp; Older Prescriptions
+            </h2>
+            <span className="doctor-rx-queue-pill doctor-rx-queue-pill--primary">
+              {previousPrescriptions.length} Saved
+            </span>
+            {patientUhid.trim() && (
+              <span className="doctor-rx-queue-pill doctor-rx-queue-pill--neutral">
+                {patientName ? `${patientName} (${patientUhid})` : patientUhid}
+              </span>
+            )}
+          </div>
+
+          {patientUhid.trim() && (
+            <button
+              type="button"
+              onClick={() => void fetchPatientPreviousPrescriptions(patientUhid)}
+              disabled={loadingPreviousPrescriptions}
+              className="doctor-rx-queue-btn"
+              style={{ padding: "5px 12px", fontSize: "12px" }}
+            >
+              {loadingPreviousPrescriptions ? "Refreshing..." : "Refresh History"}
+            </button>
+          )}
+        </div>
+
+        {!patientUhid.trim() ? (
+          <div style={{ padding: "20px", textAlign: "center", color: "#5F6D7E", fontSize: "13px", background: "#F4F7FA", borderRadius: "8px", border: "1px dashed #D5DEE7" }}>
+            Select a patient from the queue or search by UHID above to view and print their saved prescriptions.
+          </div>
+        ) : loadingPreviousPrescriptions ? (
+          <div style={{ padding: "20px", textAlign: "center", color: "#5F6D7E", fontSize: "13px" }}>
+            Loading saved prescriptions for {patientName || patientUhid}...
+          </div>
+        ) : previousPrescriptions.length === 0 ? (
+          <div style={{ padding: "20px", textAlign: "center", color: "#5F6D7E", fontSize: "13px", background: "#F4F7FA", borderRadius: "8px", border: "1px dashed #D5DEE7" }}>
+            No older prescriptions found for {patientName || patientUhid}. Prescriptions saved in this consultation will appear here.
+          </div>
+        ) : (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: "12px" }}>
+            {previousPrescriptions.map((rx, idx) => {
+              const rxDate = rx.created_at ? new Date(rx.created_at).toLocaleDateString("en-IN") : "—";
+              const rxTime = rx.created_at ? formatTimeIST(rx.created_at) : "";
+              const meds = Array.isArray(rx.medicines) ? rx.medicines.filter((m: any) => (m.medicine_name || "").trim()) : [];
+              return (
+                <div
+                  key={rx.id || `old-rx-${idx}`}
+                  style={{
+                    border: "1px solid #D5DEE7",
+                    borderRadius: "10px",
+                    padding: "14px",
+                    background: "#FFFFFF",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "6px", flexWrap: "wrap" }}>
+                      <span style={{ fontSize: "12px", fontWeight: 700, color: "#1B3B5A", background: "#D4E4F5", padding: "2px 8px", borderRadius: "999px" }}>
+                        {rxDate}{rxTime ? ` • ${rxTime}` : ""}
+                      </span>
+                      <span style={{ fontSize: "11.5px", fontWeight: 600, color: "#434C56" }}>
+                        {rx.doctor_name || doctorName || "Doctor"}{rx.department ? ` • ${rx.department}` : ""}
+                      </span>
+                    </div>
+
+                    <div style={{ fontSize: "13px", fontWeight: 700, color: "#181C1C", marginBottom: "4px" }}>
+                      {rx.diagnosis || "General Consultation"}
+                    </div>
+
+                    {meds.length > 0 && (
+                      <div style={{ fontSize: "12px", color: "#434C56", background: "#F4F7FA", padding: "8px 10px", borderRadius: "6px", marginTop: "6px" }}>
+                        <div style={{ fontWeight: 700, color: "#1B3B5A", marginBottom: "4px" }}>
+                          Medicines ({meds.length}):
+                        </div>
+                        <ul style={{ margin: 0, paddingLeft: "16px", display: "flex", flexDirection: "column", gap: "2px" }}>
+                          {meds.slice(0, 4).map((m: any, mIdx: number) => (
+                            <li key={mIdx}>
+                              <strong>{m.medicine_name}</strong>
+                              {m.dosage ? ` · ${m.dosage}` : ""}
+                              {m.frequency ? ` (${m.frequency})` : ""}
+                              {m.duration ? ` — ${m.duration}` : ""}
+                            </li>
+                          ))}
+                          {meds.length > 4 && (
+                            <li style={{ color: "#5F6D7E", fontStyle: "italic" }}>+ {meds.length - 4} more medicine(s)</li>
+                          )}
+                        </ul>
+                      </div>
+                    )}
+
+                    {(rx.lab_tests || rx.follow_up_date) && (
+                      <div style={{ fontSize: "11.5px", color: "#5F6D7E", marginTop: "6px", display: "flex", flexDirection: "column", gap: "2px" }}>
+                        {rx.lab_tests && <div><strong>Labs:</strong> {rx.lab_tests}</div>}
+                        {rx.follow_up_date && <div><strong>Follow-up:</strong> {rx.follow_up_date}</div>}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: "flex", gap: "8px", paddingTop: "8px", borderTop: "1px solid #EFF3F7", justifyContent: "flex-end" }}>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOlderRx(rx)}
+                      className="doctor-rx-queue-btn"
+                      style={{ padding: "5px 12px", fontSize: "12px" }}
+                    >
+                      <span>View</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePrintOlderRx(rx)}
+                      className="doctor-rx-queue-btn doctor-rx-queue-btn--primary"
+                      style={{ padding: "5px 12px", fontSize: "12px" }}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <polyline points="6 9 6 2 18 2 18 9" />
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                        <rect x="6" y="14" width="12" height="8" />
+                      </svg>
+                      <span>Print</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Hidden Print Target when printing an older prescription directly */}
+      {printingOlderRx && (
+        <div className="doctor-rx-older-print-host">
+          {renderPrescriptionSheet({
+            patientName: printingOlderRx.patient_name || patientName,
+            dateTimeText: printingOlderRx.created_at
+              ? `${new Date(printingOlderRx.created_at).toISOString().slice(0, 10)} • ${formatTimeIST(printingOlderRx.created_at)}`
+              : `${selectedDate}`,
+            patientUhid: printingOlderRx.patient_id || patientUhid,
+            tokenText: printingOlderRx.token_no ? `#Token ${printingOlderRx.token_no}` : "OPD Visit",
+            ageGenderText: `${patientAge ? `${patientAge} Years` : "—"} / ${patientGender}`,
+            doctorName: printingOlderRx.doctor_name || doctorName,
+            department: printingOlderRx.department || department,
+            diagnosis: printingOlderRx.diagnosis || "Under Evaluation",
+            labs: {
+              fbs: printingOlderRx.lab_fbs,
+              ppbs: printingOlderRx.lab_ppbs,
+              hba1c: printingOlderRx.lab_hba1c,
+              tchol: printingOlderRx.lab_tchol,
+              ldl: printingOlderRx.lab_ldl,
+              tgl: printingOlderRx.lab_tgl,
+              vitd: printingOlderRx.lab_vitd,
+            },
+            medicines: Array.isArray(printingOlderRx.medicines) ? printingOlderRx.medicines : [],
+            labTests: printingOlderRx.lab_tests,
+            advice: printingOlderRx.advice,
+            followUpDate: printingOlderRx.follow_up_date,
+          })}
+        </div>
+      )}
+
+      {/* Older Prescription Format Preview Modal */}
+      {previewOlderRx && (
+        <div
+          className="doctor-rx-older-section"
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 29, 46, 0.65)",
+            backdropFilter: "blur(4px)",
+            zIndex: 99998,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+          }}
+          onClick={() => setPreviewOlderRx(null)}
+        >
+          <div
+            style={{
+              background: "#F4F7FA",
+              borderRadius: "14px",
+              width: "100%",
+              maxWidth: "820px",
+              maxHeight: "90vh",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.3)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ padding: "12px 18px", background: "#FFFFFF", borderBottom: "1px solid #D5DEE7", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+              <div style={{ fontWeight: 700, fontSize: "14px", color: "#181C1C" }}>
+                Prescription Format Preview — {previewOlderRx.created_at ? new Date(previewOlderRx.created_at).toLocaleDateString("en-IN") : ""}
+              </div>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button
+                  type="button"
+                  onClick={() => handlePrintOlderRx(previewOlderRx)}
+                  className="doctor-rx-queue-btn doctor-rx-queue-btn--primary"
+                >
+                  <span>Print</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewOlderRx(null)}
+                  className="doctor-rx-queue-btn"
+                >
+                  <span>Close</span>
+                </button>
+              </div>
+            </div>
+            <div style={{ padding: "18px", overflowY: "auto" }}>
+              {renderPrescriptionSheet({
+                patientName: previewOlderRx.patient_name || patientName,
+                dateTimeText: previewOlderRx.created_at
+                  ? `${new Date(previewOlderRx.created_at).toISOString().slice(0, 10)} • ${formatTimeIST(previewOlderRx.created_at)}`
+                  : `${selectedDate}`,
+                patientUhid: previewOlderRx.patient_id || patientUhid,
+                tokenText: previewOlderRx.token_no ? `#Token ${previewOlderRx.token_no}` : "OPD Visit",
+                ageGenderText: `${patientAge ? `${patientAge} Years` : "—"} / ${patientGender}`,
+                doctorName: previewOlderRx.doctor_name || doctorName,
+                department: previewOlderRx.department || department,
+                diagnosis: previewOlderRx.diagnosis || "Under Evaluation",
+                labs: {
+                  fbs: previewOlderRx.lab_fbs,
+                  ppbs: previewOlderRx.lab_ppbs,
+                  hba1c: previewOlderRx.lab_hba1c,
+                  tchol: previewOlderRx.lab_tchol,
+                  ldl: previewOlderRx.lab_ldl,
+                  tgl: previewOlderRx.lab_tgl,
+                  vitd: previewOlderRx.lab_vitd,
+                },
+                medicines: Array.isArray(previewOlderRx.medicines) ? previewOlderRx.medicines : [],
+                labTests: previewOlderRx.lab_tests,
+                advice: previewOlderRx.advice,
+                followUpDate: previewOlderRx.follow_up_date,
+                extraClass: "doctor-rx-sheet--print-hidden",
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Registered Patients Master Directory Modal */}
       {patientDirectoryModalOpen && (

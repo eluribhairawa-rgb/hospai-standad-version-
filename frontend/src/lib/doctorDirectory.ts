@@ -60,3 +60,9 @@ export function doctorsInDepartment(doctors: DirectoryDoctor[], department: stri
   const dept = department.trim().toLowerCase();
   return dept ? doctors.filter((d) => d.department.toLowerCase() === dept) : [];
 }
+
+export function isDoctorUnavailable(doc?: Pick<DirectoryDoctor, "status"> | null): boolean {
+  if (!doc) return false;
+  const s = String(doc.status || "available").trim().toLowerCase();
+  return ["full", "leave", "inactive", "unavailable"].includes(s);
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FiClipboard, FiFileText, FiInbox } from "react-icons/fi";
 import PhoneInput from "../components/PhoneInput";
 import { cleanCountryCode, toWhatsAppNumber, validateMobileByCountry } from "../lib/phone";
 import type { Dispatch, SetStateAction } from "react";
@@ -314,8 +315,8 @@ export default function LabDiagnosticsReportsPage({ setNotice, onNavigate }: Pro
   const isLatestVersion = !!selected && selected.all_versions.every((v) => v.version <= selected.version);
 
   return (
-    <div className="diag-page">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
+    <div className="diag-page diag-reports-page">
+      <div className="diag-reports-topbar">
         <Tabs>
           {STATUS_OPTIONS.map((t) => (
             <TabsTrigger
@@ -327,10 +328,10 @@ export default function LabDiagnosticsReportsPage({ setNotice, onNavigate }: Pro
             </TabsTrigger>
           ))}
         </Tabs>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
+        <div className="diag-reports-actions">
           {onNavigate && (
             <Button
-              variant="secondary"
+              variant="primary"
               size="sm"
               onClick={() => onNavigate("diag-orders-billing")}
             >
@@ -339,7 +340,7 @@ export default function LabDiagnosticsReportsPage({ setNotice, onNavigate }: Pro
           )}
           {onNavigate && (
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               onClick={() => onNavigate("diag-reports-history")}
             >
@@ -356,15 +357,27 @@ export default function LabDiagnosticsReportsPage({ setNotice, onNavigate }: Pro
         </div>
       )}
 
-      <div className="diag-worklist-shell">
-        <div className="diag-card">
-          <div className="diag-card-header"><h3>Report worklist</h3></div>
-          <Select value={status} onChange={(e) => changeStatus(e.target.value)}>
+      <div className="diag-worklist-shell diag-reports-shell">
+        <div className="diag-card diag-reports-worklist">
+          <div className="diag-card-header diag-reports-card-hd">
+            <div className="diag-reports-hd-left">
+              <span className="diag-reports-hd-icon"><FiClipboard size={15} /></span>
+              <h3>Report worklist</h3>
+            </div>
+            <span className="diag-reports-count">{rows.length}</span>
+          </div>
+          <label className="diag-reports-filter-label" htmlFor="diag-reports-status-filter">FILTER BY STATUS</label>
+          <Select id="diag-reports-status-filter" value={status} onChange={(e) => changeStatus(e.target.value)}>
             {STATUS_OPTIONS.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
           </Select>
           <div style={{ marginTop: "0.75rem" }}>
             {loading && <p className="muted">Loading...</p>}
-            {!loading && rows.length === 0 && <p className="muted">No reports in this state.</p>}
+            {!loading && rows.length === 0 && (
+              <div className="diag-reports-empty-worklist">
+                <FiInbox size={20} />
+                <span>No reports in this state.</span>
+              </div>
+            )}
             {rows.map((r) => (
               <div key={r.id} className={`diag-worklist-row ${selected?.id === r.id ? "active" : ""}`} onClick={() => void openReport(r.id)}>
                 <div className="diag-worklist-row-top">
@@ -379,8 +392,14 @@ export default function LabDiagnosticsReportsPage({ setNotice, onNavigate }: Pro
           </div>
         </div>
 
-        <div className="diag-card">
-          {!selected && <p className="muted">Select a report to review.</p>}
+        <div className={`diag-card diag-reports-canvas ${!selected ? "is-empty" : ""}`}>
+          {!selected && (
+            <div className="diag-reports-empty-canvas">
+              <div className="diag-reports-empty-badge"><FiFileText size={26} /></div>
+              <h4>Select a report to review.</h4>
+              <p>Choose an item from the worklist on the left to inspect results, draft summaries, or authorize release.</p>
+            </div>
+          )}
           {selected && (
             <>
               <div className="diag-detail-header">

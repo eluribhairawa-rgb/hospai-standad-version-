@@ -196,7 +196,7 @@ function FilterBar({ draft, setDraft, onApply, onClear, templates, showTemplate 
       <input type="date" value={draft.date_from} max={draft.date_to || undefined} onChange={(e) => setDraft({ ...draft, date_from: e.target.value })} style={{ ...S.input, flex: "0 1 140px" }} title="From date" />
       <span style={{ color: "#94a3b8", fontSize: "12px" }}>to</span>
       <input type="date" value={draft.date_to} min={draft.date_from || undefined} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} style={{ ...S.input, flex: "0 1 140px" }} title="To date" />
-      <button type="submit" style={{ ...S.btnPrimary, background: "#10b981", borderColor: "#10b981" }}>Apply</button>
+      <button type="submit" style={S.btnPrimary}>Apply</button>
       <button type="button" style={S.btn} onClick={onClear}>Clear</button>
     </form>
   );
@@ -451,11 +451,11 @@ export function SurveyManagementPanel({
   };
 
   const kpis: { key: string; label: string; value: string | number; color: string; bg: string }[] = [
-    { key: "NOT_SENT", label: "Not Sent", value: summary?.not_sent ?? 0, color: "#475569", bg: "#f8fafc" },
-    { key: "PENDING", label: "Awaiting Reply", value: summary?.pending ?? 0, color: "#b45309", bg: "#fffbeb" },
-    { key: "COMPLETED", label: "Completed", value: summary?.completed ?? 0, color: "#047857", bg: "#ecfdf5" },
-    { key: "CANCELLED", label: "Cancelled", value: summary?.cancelled ?? 0, color: "#b91c1c", bg: "#fef2f2" },
-    { key: "", label: "Response Rate", value: `${summary?.response_rate ?? 0}%`, color: "#1d4ed8", bg: "#eff6ff" },
+    { key: "NOT_SENT", label: "Not Sent", value: summary?.not_sent ?? 0, color: "#181C1C", bg: "#FFFFFF" },
+    { key: "PENDING", label: "Awaiting Reply", value: summary?.pending ?? 0, color: "#B45309", bg: "#FFFFFF" },
+    { key: "COMPLETED", label: "Completed", value: summary?.completed ?? 0, color: "#15803D", bg: "#FFFFFF" },
+    { key: "CANCELLED", label: "Cancelled", value: summary?.cancelled ?? 0, color: "#BA1A1A", bg: "#FFFFFF" },
+    { key: "", label: "Response Rate", value: `${summary?.response_rate ?? 0}%`, color: "#1B3B5A", bg: "#FFFFFF" },
   ];
 
   return (
@@ -466,14 +466,14 @@ export function SurveyManagementPanel({
         <ExportMenu onCsv={() => void exportRows("csv")} onExcel={() => void exportRows("xlsx")} onPdf={() => void exportRows("pdf")} />
       </PanelHeader>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "10px", marginBottom: "16px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "12px", marginBottom: "16px" }}>
         {kpis.map((k) => {
           const active = k.key !== "" && applied.status === k.key;
           return (
             <button key={k.label} type="button" onClick={() => k.key !== "" && setStatus(active ? "" : k.key)}
-              style={{ textAlign: "left", padding: "12px 14px", borderRadius: "10px", background: k.bg, border: active ? `1.5px solid ${k.color}` : "1px solid #e2e8f0", cursor: k.key ? "pointer" : "default" }}>
-              <div style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>{k.label}</div>
-              <div style={{ fontSize: "22px", fontWeight: 800, color: k.color }}>{k.value}</div>
+              style={{ textAlign: "left", padding: "14px 16px", borderRadius: "14px", background: k.bg, border: active ? "1.5px solid #1B3B5A" : "1px solid #D5DEE7", cursor: k.key ? "pointer" : "default" }}>
+              <div style={{ fontSize: "12px", fontWeight: 600, color: "#434C56", marginBottom: "4px" }}>{k.label}</div>
+              <div style={{ fontFamily: "var(--font-heading)", fontSize: "24px", fontWeight: 600, color: k.color, fontVariantNumeric: "tabular-nums" }}>{k.value}</div>
             </button>
           );
         })}
@@ -482,15 +482,15 @@ export function SurveyManagementPanel({
       <FilterBar draft={draft} setDraft={setDraft} onApply={() => setApplied({ ...draft })} onClear={() => { setDraft(EMPTY_FILTERS); setApplied(EMPTY_FILTERS); }} templates={templates} showRating={false} />
 
       {canWrite && selected.length > 0 && (
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 12px", background: "#f0fdfa", border: "1px solid #99f6e4", borderRadius: "8px", marginBottom: "10px", fontSize: "12.5px" }}>
-          <strong style={{ color: "#0f766e" }}>{selected.length} selected</strong>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 12px", background: "#E2EBF3", border: "1px solid #D5DEE7", borderRadius: "10px", marginBottom: "10px", fontSize: "12.5px" }}>
+          <strong style={{ color: "#0F1D2E" }}>{selected.length} selected</strong>
           <button type="button" style={S.btnWhatsApp} onClick={() => actions.setSendQueue(selected)}>Send one by one on WhatsApp</button>
           <button type="button" style={S.btn} onClick={() => setSelected([])}>Clear</button>
-          <span style={{ color: "#64748b" }}>Each message opens in WhatsApp; the next one opens after you mark the current one sent.</span>
+          <span style={{ color: "#434C56" }}>Each message opens in WhatsApp; the next one opens after you mark the current one sent.</span>
         </div>
       )}
 
-      <div style={{ overflowX: "auto" }}>
+      <div style={{ overflowX: "auto", border: "1px solid #D5DEE7", borderRadius: "10px" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
@@ -515,8 +515,8 @@ export function SurveyManagementPanel({
                     </td>
                   )}
                   <td style={S.td}>
-                    <div style={{ fontWeight: 700, color: "#1e293b" }}>{r.patient_name || "—"}</div>
-                    <div style={{ fontSize: "11.5px", color: "#00828a" }}>{r.patient_id}</div>
+                    <div style={{ fontWeight: 600, color: "#181C1C" }}>{r.patient_name || "—"}</div>
+                    <div style={{ fontFamily: "var(--font-mono, monospace)", fontSize: "11.5px", color: "#1B3B5A" }}>{r.patient_id}</div>
                   </td>
                   <td style={{ ...S.td, whiteSpace: "nowrap" }}>{r.phone || <span style={{ color: "#dc2626" }}>No mobile</span>}</td>
                   <td style={S.td}>{r.template_name}</td>
@@ -528,7 +528,7 @@ export function SurveyManagementPanel({
                   <td style={{ ...S.td, whiteSpace: "nowrap" }}>
                     <div style={{ display: "flex", gap: "6px" }}>
                       {canWrite && open && (
-                        <button type="button" style={{ ...S.btnSmall, background: "#25D366", borderColor: "#25D366", color: "#fff" }} onClick={() => actions.setSendQueue([r.id])}>
+                        <button type="button" style={{ ...S.btnSmall, background: "#1B3B5A", borderColor: "#1B3B5A", color: "#FFFFFF" }} onClick={() => actions.setSendQueue([r.id])}>
                           {r.status === "PENDING" ? "Resend" : "Send"}
                         </button>
                       )}
@@ -1252,7 +1252,7 @@ export function SurveyReportsPanel({ setNotice }: { setNotice: SetNotice }) {
             </select>
           </Field>
           <div style={{ display: "flex", gap: "6px", alignItems: "flex-end", flexShrink: 0 }}>
-            <button type="submit" style={{ ...S.btnPrimary, background: "#10b981", borderColor: "#10b981" }}>Apply</button>
+            <button type="submit" style={S.btnPrimary}>Apply</button>
             <button type="button" style={S.btn} onClick={() => { setDraft(initial); setApplied(initial); }}>Reset</button>
           </div>
         </form>

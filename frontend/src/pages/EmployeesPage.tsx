@@ -2,6 +2,7 @@ import { formatPhone, normalizeSearchQuery, splitStoredPhone } from "../lib/phon
 import PhoneInput from "../components/PhoneInput";
 import { useEffect, useState } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
+import { FiChevronRight, FiSearch, FiUsers } from "react-icons/fi";
 import StatCard from "../components/StatCard";
 import { Badge, Button, Checkbox, ConfirmDialog, Input, Label, Select, Table, TableCell, TableHead, TableRow, Tabs, TabsContent, TabsTrigger, Textarea } from "../components/ui";
 import { ALL_ASSIGNABLE_MODULES, DEFAULT_MODULE_ACCESS, EMPTY_SIGNUP_FORM, MODULE_OPTIONS, NAV_ITEMS, USER_TYPE_LABELS, USER_TYPE_OPTIONS } from "../lib/constants";
@@ -15,6 +16,11 @@ type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
   canWriteEmployees: boolean;
 };
+
+function getInitials(name?: string) {
+  const parts = (name || "?").trim().split(/\s+/);
+  return (parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] || "?").slice(0, 2)).toUpperCase();
+}
 
 type EditForm = {
   full_name: string;
@@ -387,27 +393,35 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
   }, {});
 
   return (
-    <section className="panel">
-      <h3>Employee Management</h3>
+    <section className="panel emp-page">
+      <div className="emp-header">
+        <div className="emp-title-wrap">
+          <span className="emp-title-icon"><FiUsers size={18} /></span>
+          <h3>Employee Management</h3>
+        </div>
 
-      <Tabs>
-        <TabsTrigger active={tab === "list"} onClick={() => setTab("list")}>All Employees</TabsTrigger>
-        <TabsTrigger
-          active={tab === "add"}
-          onClick={() => setTab("add")}
-          disabled={!canWriteEmployees}
-          title={!canWriteEmployees ? "No permission to add employees." : ""}
-        >
-          Add New Employee
-        </TabsTrigger>
-        <TabsTrigger active={tab === "stats"} onClick={() => setTab("stats")}>Statistics</TabsTrigger>
-      </Tabs>
+        <Tabs>
+          <TabsTrigger active={tab === "list"} onClick={() => setTab("list")}>All Employees</TabsTrigger>
+          <TabsTrigger
+            active={tab === "add"}
+            onClick={() => setTab("add")}
+            disabled={!canWriteEmployees}
+            title={!canWriteEmployees ? "No permission to add employees." : ""}
+          >
+            Add New Employee
+          </TabsTrigger>
+          <TabsTrigger active={tab === "stats"} onClick={() => setTab("stats")}>Statistics</TabsTrigger>
+        </Tabs>
+      </div>
 
       <TabsContent>
         {tab === "list" && (
           <>
-            <div className="search-bar">
-              <Input value={query} onChange={(e) => setQuery(normalizeSearchQuery(e.target.value, "+91"))} placeholder="Search by name, email, phone, or ID" />
+            <div className="search-bar emp-search-bar">
+              <div className="emp-search-input-wrap">
+                <FiSearch className="emp-search-icon" size={16} />
+                <Input value={query} onChange={(e) => setQuery(normalizeSearchQuery(e.target.value, "+91"))} placeholder="Search by name, email, phone, or ID" />
+              </div>
               <Button variant="primary" onClick={() => void loadEmployees(query)}>Search</Button>
               <Button variant="secondary" onClick={() => void loadEmployees("")}>Clear</Button>
             </div>
@@ -415,10 +429,20 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
             <div className="employee-list">
               {employees.length === 0 && <p className="muted">No employees found.</p>}
               {employees.map((emp) => (
-                <details key={emp.employee_id} className="doc-item">
-                  <summary>
-                    <span className={`status-dot ${emp.status === "active" ? "success" : "danger"}`} />
-                    {emp.full_name || emp.username} · {emp.employee_id}
+                <details key={emp.employee_id} className="doc-item emp-row">
+                  <summary className="emp-row-summary">
+                    <span className="emp-row-left">
+                      <span className="emp-avatar">{getInitials(emp.full_name || emp.username)}</span>
+                      <span className="emp-name">{emp.full_name || emp.username}</span>
+                      <span className={`emp-status-pill ${emp.status === "active" ? "is-active" : "is-inactive"}`}>
+                        <span className="emp-status-dot" />
+                        {emp.status === "active" ? "Active" : emp.status || "Inactive"}
+                      </span>
+                    </span>
+                    <span className="emp-row-right">
+                      <span className="emp-id-mono">{emp.employee_id}</span>
+                      <FiChevronRight className="emp-chevron" size={16} />
+                    </span>
                   </summary>
                   <div className="detail-grid">
                     <div>

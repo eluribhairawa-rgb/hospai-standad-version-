@@ -672,7 +672,8 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
             <button
               key={c.patient_id} type="button"
               onClick={() => { setCandidates([]); setSearchTerm(c.patient_id); void loadJourney(c.patient_id); }}
-              style={{ display: "grid", gridTemplateColumns: "1.4fr 2fr 0.6fr 0.8fr 1.2fr", gap: "10px", width: "100%", textAlign: "left", padding: "10px 16px", background: "transparent", border: "none", borderBottom: "1px solid #f1f5f9", cursor: "pointer", fontSize: "13px", color: "#334155" }}
+              className="pj-candidate-row"
+              style={{ width: "100%", textAlign: "left", padding: "10px 16px", background: "transparent", border: "none", borderBottom: "1px solid #f1f5f9", cursor: "pointer", fontSize: "13px", color: "#334155" }}
             >
               <span>{c.patient_id}</span>
               <strong>{[c.name, c.middle_name, c.last_name].filter((p, i, arr) => p && !arr.slice(0, i).some((q) => q && q.toUpperCase().includes(String(p).toUpperCase()))).join(" ")}</strong>
@@ -713,7 +714,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
 
             <div>
               <label style={{ fontSize: "11px", color: "#64748b", fontWeight: 700, display: "block", marginBottom: "3px", textTransform: "uppercase" }}>Encounter</label>
-              <select value={selected.key} onChange={(e) => changeEncounter(e.target.value)} className="pharmacy-rx-search-input" style={{ height: "36px", padding: "0 10px", minWidth: "260px" }}>
+              <select value={selected.key} onChange={(e) => changeEncounter(e.target.value)} className="pharmacy-rx-search-input" style={{ height: "36px", padding: "0 10px", width: "100%", maxWidth: "360px", minWidth: 0 }}>
                 {journey.encounters.map((e) => (
                   <option key={e.key} value={e.key}>{e.label} · {(e.start || "").slice(0, 10)}{e.end && e.end.slice(0, 10) !== (e.start || "").slice(0, 10) ? ` – ${e.end.slice(0, 10)}` : ""}</option>
                 ))}
@@ -825,11 +826,11 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
             </div>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: "16px", alignItems: "start" }}>
-            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", padding: "18px 22px" }}>
+          <div className="resp-grid-main-aside">
+            <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", padding: "18px 22px", minWidth: 0 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "10px" }}>
                 <h2 style={{ fontSize: "15px", fontWeight: 800, margin: 0, color: "#0f172a" }}>Activity timeline</h2>
-                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                   <select value={eventFilter} onChange={(e) => setEventFilter(e.target.value)} style={{ fontSize: "12px", padding: "5px 8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}>
                     <option value="all">All events</option>
                     {Array.from(new Set(journey.events.map((e) => e.type))).map((t) => (
@@ -1108,7 +1109,7 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
               
               <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800, color: "#dc2626", marginTop: "4px" }}><span>Amount due</span><span>{formatCurrency(netDueOf(journey))}</span></div>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "14px" }}>
+            <div className="resp-grid-2" style={{ gap: "10px", marginTop: "14px" }}>
               <label style={{ fontSize: "12px", color: "#475569" }}>Amount (₹)
                 <input readOnly aria-readonly="true" value={netDueOf(journey).toFixed(2)} style={{ width: "100%", marginTop: "4px", padding: "8px", border: "1px solid #cbd5e1", borderRadius: "8px", background: "#f1f5f9" }} />
               </label>

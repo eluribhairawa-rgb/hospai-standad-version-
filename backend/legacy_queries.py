@@ -2571,9 +2571,11 @@ def create_appointment(db, data):
             best_schedule = exact_match or general_match
             
             if best_schedule:
-                status = (best_schedule["status"] or "available").lower()
-                if status in ("inactive", "leave"):
-                    raise ValueError(f"Doctor '{doctor_name}' is currently marked on leave or inactive.")
+                status = (best_schedule["status"] or "available").strip().lower()
+                if status == "full":
+                    raise ValueError(f"Doctor '{doctor_name}' is unavailable (schedule is full).")
+                if status in ("inactive", "leave", "unavailable"):
+                    raise ValueError(f"Doctor '{doctor_name}' is currently unavailable ({status}).")
                 if not department:
                     resolved_department = (best_schedule["department"] or "").strip()
 
@@ -2723,9 +2725,11 @@ def create_op_appointment_with_invoice(db, payload, consultation_fee, username):
             best_schedule = exact_match or general_match
             
             if best_schedule:
-                status = (best_schedule["status"] or "available").lower()
-                if status in ("inactive", "leave"):
-                    raise ValueError(f"Doctor '{doctor_name}' is currently marked on leave or inactive.")
+                status = (best_schedule["status"] or "available").strip().lower()
+                if status == "full":
+                    raise ValueError(f"Doctor '{doctor_name}' is unavailable (schedule is full).")
+                if status in ("inactive", "leave", "unavailable"):
+                    raise ValueError(f"Doctor '{doctor_name}' is currently unavailable ({status}).")
                 if not department:
                     resolved_department = (best_schedule["department"] or "").strip()
 
@@ -3105,9 +3109,11 @@ def update_appointment(db, appointment_id, data):
                 best_schedule = next((s for s in schedules if (s["status"] or "available").lower() not in ("inactive", "leave")), schedules[0] if schedules else None)
 
             if best_schedule:
-                status = (best_schedule["status"] or "available").lower()
-                if status in ("inactive", "leave"):
-                    raise ValueError(f"Doctor '{doctor_name}' is currently marked on leave or inactive.")
+                status = (best_schedule["status"] or "available").strip().lower()
+                if status == "full":
+                    raise ValueError(f"Doctor '{doctor_name}' is unavailable (schedule is full).")
+                if status in ("inactive", "leave", "unavailable"):
+                    raise ValueError(f"Doctor '{doctor_name}' is currently unavailable ({status}).")
                 if not department:
                     resolved_department = (best_schedule["department"] or "").strip()
 

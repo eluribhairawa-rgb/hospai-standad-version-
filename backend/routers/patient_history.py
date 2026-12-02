@@ -56,17 +56,47 @@ def patient_module_history(patient_id: str, module: str, db: Session = Depends(g
             raise HTTPException(status_code=404, detail="Patient not found.")
 
         if module == "bills":
-            sections = [
-                _section(cursor, "Invoices", ["Date", "Invoice", "Module", "Total", "Paid", "Due", "Status"],
-                         f"""SELECT created_at, invoice_no, module, total_amount, paid_amount, due_amount, payment_status FROM invoices
-                             WHERE patient_id = ? ORDER BY created_at DESC LIMIT {LIMIT}""", (patient_id,)),
-                _section(cursor, "Payments received", ["Date", "Invoice", "Mode", "Amount", "Receipt"],
-                         f"""SELECT ip.created_at, i.invoice_no, ip.payment_mode, ip.amount, COALESCE(ip.receipt_no, 'PMT-' || ip.id) FROM invoice_payments ip
-                             JOIN invoices i ON i.id = ip.invoice_id WHERE i.patient_id = ? ORDER BY ip.created_at DESC LIMIT {LIMIT}""", (patient_id,)),
-                _section(cursor, "Advance deposits", ["Date", "Advance", "Mode", "Amount", "Used", "Refunded", "Status"],
-                         f"""SELECT created_at, advance_no, payment_mode, amount, allocated_amount, refunded_amount, status FROM patient_advances
-                             WHERE patient_id = ? ORDER BY created_at DESC LIMIT {LIMIT}""", (patient_id,)),
-            ]
+            paid_for_expr = """CASE
+                WHEN UPPER(COALESCE(i.module, '')) IN ('OP', 'CONSULTATION', 'APPOINTMENT') THEN 'Consultation'
+                WHEN UPPER(COALESCE(i.module, '')) = 'PHARMACY' THEN 'Pharmacy'
+                WHEN UPPER(COALESCE(i.module, '')) IN ('LAB', 'DIAGNOSTICS', 'RADIOLOGY') THEN 'Lab'
+                WHEN UPPER(COALESCE(i.module, '')) = 'IP' THEN 'IP / Admission'
+                ELSE COALESCE(i.module, 'Other')
+            END"""
+            bills_sec = _section(
+                cursor,
+                "Bills & Payments",
+                ["Date", "Invoice", "Paid For", "Mode", "Total", "Paid", "Due", "Receipt", "Status"],
+                f"""SELECT i.created_at,
+                           i.invoice_no,
+                           {paid_for_expr},
+                           COALESCE(pay.modes, NULLIF(i.payment_mode, ''), '—'),
+                           i.total_amount,
+                           i.paid_amount,
+                           i.due_amount,
+                           COALESCE(pay.receipts, '—'),
+                           i.payment_status
+                    FROM invoices i
+                    LEFT JOIN LATERAL (
+                        SELECT string_agg(DISTINCT ip.payment_mode, ', ') AS modes,
+                               string_agg(COALESCE(ip.receipt_no, 'PMT-' || ip.id), ', ' ORDER BY ip.id) AS receipts
+                        FROM invoice_payments ip
+                        WHERE ip.invoice_id = i.id
+                    ) pay ON TRUE
+                    WHERE i.patient_id = ?
+                    ORDER BY i.created_at DESC
+                    LIMIT {LIMIT}""",
+                (patient_id,),
+            )
+            adv_sec = _section(
+                cursor,
+                "Advance deposits",
+                ["Date", "Advance", "Mode", "Amount", "Used", "Refunded", "Status"],
+                f"""SELECT created_at, advance_no, payment_mode, amount, allocated_amount, refunded_amount, status FROM patient_advances
+                    WHERE patient_id = ? ORDER BY created_at DESC LIMIT {LIMIT}""",
+                (patient_id,),
+            )
+            sections = [bills_sec] + ([adv_sec] if adv_sec["rows"] else [])
             return {"title": "Bills & Payment history", "sections": sections}
 
         if module == "pharmacy":

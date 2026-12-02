@@ -145,6 +145,17 @@ def create_pre_booking(
     doctor_name_val = str(payload.get("doctor_name") or "").strip() or None
     reason_val = str(payload.get("reason") or "").strip() or None
 
+    if doctor_name_val:
+        import legacy_queries as lq
+        sched_date = appointment_date_val.isoformat() if appointment_date_val else None
+        scheds = lq.list_doctor_schedules(db, schedule_date=sched_date, doctor_name=doctor_name_val)
+        if scheds:
+            statuses = [(s["status"] or "available").strip().lower() for s in scheds]
+            if not any(st == "available" for st in statuses):
+                if "full" in statuses:
+                    raise HTTPException(status_code=400, detail=f"Doctor '{doctor_name_val}' is unavailable (schedule is full).")
+                raise HTTPException(status_code=400, detail=f"Doctor '{doctor_name_val}' is currently unavailable.")
+
     new_pb = PreBooking(
         hospital_id=hospital_id,
         patient_name=patient_name,

@@ -712,17 +712,17 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
   }, [patients, searchQuery, filterType]);
 
   return (
-    <div style={{ padding: "20px 28px 48px", background: "#f8fafc", minHeight: "100vh" }}>
+    <div className="prai-page">
       {/* Module Header */}
-      <div style={{ marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "14px" }}>
+      <div className="prai-header">
         <div>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#ecfdf5", color: "#059669", padding: "4px 10px", borderRadius: "16px", fontSize: "12px", fontWeight: 700, marginBottom: "8px", border: "1px solid #a7f3d0" }}>
+          <div className="prai-pill-badge">
             <SparkleIcon size={14} /> AI Patient Engagement & Outreach
           </div>
-          <h1 style={{ fontSize: "28px", fontWeight: 800, color: "#0f172a", margin: "0 0 6px 0", letterSpacing: "-0.025em" }}>
+          <h1 className="prai-title">
             {VIEW_TITLES[view]?.title || "Patient Reach AI"}
           </h1>
-          <p style={{ fontSize: "14px", color: "#64748b", margin: 0, maxWidth: "720px" }}>
+          <p className="prai-subtitle">
             {VIEW_TITLES[view]?.subtitle || "Patient outreach, discharge summaries and feedback management"}
           </p>
         </div>
@@ -732,23 +732,9 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
           <button
             type="button"
+            className="prai-refresh-btn"
             onClick={() => void fetchPatients(searchQuery)}
             disabled={loadingPatients}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              height: "38px",
-              padding: "0 14px",
-              borderRadius: "8px",
-              background: "#ffffff",
-              border: "1px solid #cbd5e1",
-              fontSize: "13px",
-              fontWeight: 600,
-              color: "#334155",
-              cursor: loadingPatients ? "not-allowed" : "pointer",
-              boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
-            }}
           >
             <RefreshIcon size={14} />
             {loadingPatients ? "Refreshing…" : "Refresh Patients"}
@@ -758,29 +744,29 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
       </div>
 
       {/* KPI Summary Row (survey figures from /api/reach/survey-summary) */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px", marginBottom: "20px" }}>
+      <div className="prai-kpi-grid">
         {[
-          { label: "Total Responses", value: String(surveySummary?.total ?? "—"), trend: surveySummary?.trend.total_pct, bg: "#ecfdf5", border: "#d1fae5", iconBg: "#d1fae5", color: "#059669", icon: "💬" },
-          { label: "Pending Responses", value: String(surveySummary?.pending ?? "—"), trend: surveySummary?.trend.pending_pct, bg: "#fffbeb", border: "#fde68a", iconBg: "#fde68a", color: "#d97706", icon: "🕒" },
-          { label: "Completed Surveys", value: String(surveySummary?.completed ?? "—"), trend: surveySummary?.trend.completed_pct, bg: "#eff6ff", border: "#dbeafe", iconBg: "#dbeafe", color: "#2563eb", icon: "✔" },
-          { label: "Average Rating", value: surveySummary?.avg_rating != null ? surveySummary.avg_rating.toFixed(1) : "—", suffix: " / 5", delta: surveySummary?.trend.avg_rating_delta, bg: "#faf5ff", border: "#e9d5ff", iconBg: "#e9d5ff", color: "#7c3aed", icon: "★" },
+          { label: "Total Responses", value: String(surveySummary?.total ?? "—"), trend: surveySummary?.trend.total_pct, variant: "primary", icon: "💬" },
+          { label: "Pending Responses", value: String(surveySummary?.pending ?? "—"), trend: surveySummary?.trend.pending_pct, variant: "warning", icon: "🕒" },
+          { label: "Completed Surveys", value: String(surveySummary?.completed ?? "—"), trend: surveySummary?.trend.completed_pct, variant: "success", icon: "✔" },
+          { label: "Average Rating", value: surveySummary?.avg_rating != null ? surveySummary.avg_rating.toFixed(1) : "—", suffix: " / 5", delta: surveySummary?.trend.avg_rating_delta, variant: "secondary", icon: "★" },
         ].map((k) => {
           const change = "delta" in k ? k.delta : k.trend;
           const changeText = change == null ? null : "delta" in k ? `${Math.abs(change).toFixed(1)}` : `${Math.abs(change)}%`;
           return (
-            <div key={k.label} style={{ display: "flex", alignItems: "center", gap: "16px", background: k.bg, border: `1px solid ${k.border}`, borderRadius: "14px", padding: "18px 22px" }}>
-              <div style={{ width: "56px", height: "56px", borderRadius: "50%", background: k.iconBg, color: k.color, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", flexShrink: 0 }}>{k.icon}</div>
+            <div key={k.label} className="prai-kpi-card">
+              <div className={`prai-kpi-icon is-${k.variant}`}>{k.icon}</div>
               <div>
-                <div style={{ fontSize: "13px", fontWeight: 600, color: "#475569" }}>{k.label}</div>
-                <div style={{ display: "flex", alignItems: "baseline", gap: "12px", flexWrap: "wrap" }}>
-                  <div style={{ fontSize: "30px", fontWeight: 800, color: "#0f172a", lineHeight: 1.2 }}>
+                <div className="prai-kpi-label">{k.label}</div>
+                <div className="prai-kpi-val-row">
+                  <div className="prai-kpi-value">
                     {k.value}
-                    {"suffix" in k && k.suffix && <span style={{ fontSize: "17px", fontWeight: 700, color: "#475569" }}>{k.suffix}</span>}
+                    {"suffix" in k && k.suffix && <span className="prai-kpi-suffix">{k.suffix}</span>}
                   </div>
                   {changeText && (
-                    <div style={{ fontSize: "11.5px", lineHeight: 1.3 }}>
-                      <div style={{ fontWeight: 700, color: change! >= 0 ? "#059669" : "#dc2626" }}>{change! >= 0 ? "↑" : "↓"} {changeText}</div>
-                      <div style={{ color: "#64748b" }}>from last month</div>
+                    <div className="prai-kpi-trend">
+                      <div style={{ fontWeight: 700, color: change! >= 0 ? "#15803D" : "#BA1A1A" }}>{change! >= 0 ? "↑" : "↓"} {changeText}</div>
+                      <div style={{ color: "#434C56" }}>from last month</div>
                     </div>
                   )}
                 </div>
@@ -799,36 +785,26 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
 
       {/* Main Grid: Split Layout */}
       {view === "workspace" && (
-      <div style={{ display: "grid", gridTemplateColumns: "360px minmax(0, 1fr)", gap: "22px", alignItems: "start" }}>
+      <div className="prai-grid">
         {/* Left Column: All Existing Patients Directory */}
-        <div style={{ background: "#ffffff", borderRadius: "14px", border: "1px solid #e2e8f0", boxShadow: "0 2px 8px rgba(0,0,0,0.03)", display: "flex", flexDirection: "column", height: "calc(100vh - 170px)", minHeight: "560px" }}>
+        <div className="prai-dir-card">
           {/* Search & Filters */}
-          <div style={{ padding: "16px 16px 12px", borderBottom: "1px solid #f1f5f9" }}>
-            <div style={{ position: "relative", marginBottom: "10px" }}>
-              <span style={{ position: "absolute", left: "12px", top: "11px", color: "#94a3b8" }}>
+          <div className="prai-dir-head">
+            <div className="prai-search-wrap">
+              <span className="prai-search-icon">
                 <SearchIcon size={16} />
               </span>
               <input
                 type="text"
+                className="prai-search-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search UHID, name, mobile, doctor…"
-                style={{
-                  width: "100%",
-                  height: "38px",
-                  paddingLeft: "36px",
-                  paddingRight: "12px",
-                  boxSizing: "border-box",
-                  borderRadius: "8px",
-                  border: "1.5px solid #cbd5e1",
-                  fontSize: "13px",
-                  outline: "none",
-                }}
               />
             </div>
 
             {/* Filter Pills */}
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+            <div className="prai-filter-pills">
               {[
                 { key: "all", label: `All (${patients.length})` },
                 { key: "ip", label: "Inpatients" },
@@ -838,17 +814,8 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                 <button
                   key={f.key}
                   type="button"
+                  className={`prai-filter-pill ${filterType === f.key ? "is-active" : ""}`}
                   onClick={() => setFilterType(f.key as any)}
-                  style={{
-                    padding: "3px 10px",
-                    borderRadius: "14px",
-                    fontSize: "11.5px",
-                    fontWeight: 600,
-                    border: filterType === f.key ? "1.5px solid #00828a" : "1px solid #e2e8f0",
-                    background: filterType === f.key ? "#f0fdfa" : "#f8fafc",
-                    color: filterType === f.key ? "#0f766e" : "#64748b",
-                    cursor: "pointer",
-                  }}
                 >
                   {f.label}
                 </button>
@@ -857,13 +824,13 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
           </div>
 
           {/* Patient Directory List */}
-          <div style={{ flex: 1, overflowY: "auto", padding: "8px" }}>
+          <div className="prai-dir-list">
             {loadingPatients ? (
-              <div style={{ padding: "32px 16px", textAlign: "center", color: "#94a3b8", fontSize: "13px" }}>
+              <div style={{ padding: "32px 16px", textAlign: "center", color: "#6B7682", fontSize: "13px" }}>
                 Loading patients directory…
               </div>
             ) : filteredPatients.length === 0 ? (
-              <div style={{ padding: "32px 16px", textAlign: "center", color: "#94a3b8", fontSize: "13px" }}>
+              <div style={{ padding: "32px 16px", textAlign: "center", color: "#6B7682", fontSize: "13px" }}>
                 No patients match the search criteria.
               </div>
             ) : (
@@ -876,45 +843,27 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                   <div
                     key={patient.patient_id}
                     onClick={() => selectPatient(patient)}
-                    style={{
-                      padding: "12px 14px",
-                      borderRadius: "10px",
-                      marginBottom: "6px",
-                      cursor: "pointer",
-                      transition: "all 0.15s ease",
-                      border: isSelected ? "1.5px solid #00828a" : "1px solid #f1f5f9",
-                      background: isSelected ? "#f0fdfa" : "#ffffff",
-                      boxShadow: isSelected ? "0 2px 8px rgba(0,130,138,0.12)" : "none",
-                    }}
+                    className={`prai-patient-item ${isSelected ? "is-selected" : ""}`}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-                      <span style={{ fontSize: "14px", fontWeight: 700, color: isSelected ? "#0f766e" : "#1e293b" }}>
+                    <div className="prai-patient-top">
+                      <span className="prai-patient-name">
                         {pName}
                       </span>
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 700,
-                          padding: "2px 6px",
-                          borderRadius: "6px",
-                          background: patient.is_inpatient ? "#e0f2fe" : "#f1f5f9",
-                          color: patient.is_inpatient ? "#0369a1" : "#475569",
-                        }}
-                      >
+                      <span className={`prai-type-badge ${patient.is_inpatient ? "is-ipd" : "is-opd"}`}>
                         {patient.is_inpatient ? "IPD" : "OPD"}
                       </span>
                     </div>
 
-                    <div style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "12px", color: "#64748b" }}>
-                      <span style={{ fontWeight: 600, color: "#00828a" }}>{patient.patient_id}</span>
+                    <div className="prai-patient-meta">
+                      <span className="prai-patient-uhid">{patient.patient_id}</span>
                       <span>·</span>
                       <span>{patient.age ? `${patient.age}y` : ""} {patient.gender || ""}</span>
                     </div>
 
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "6px", fontSize: "11.5px", color: "#64748b" }}>
+                    <div className="prai-patient-bottom">
                       <span>{patient.phone ? `📱 ${patient.phone}` : "No phone"}</span>
                       {hasMobile && (
-                        <span style={{ color: "#25D366", display: "inline-flex", alignItems: "center", gap: "3px", fontWeight: 600 }}>
+                        <span className="prai-reachable">
                           <WhatsAppIcon size={13} /> Reachable
                         </span>
                       )}
@@ -941,22 +890,22 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
           ) : (
             <>
               {/* Patient Banner Card */}
-              <div style={{ background: "#ffffff", borderRadius: "14px", border: "1px solid #e2e8f0", padding: "18px 22px", boxShadow: "0 2px 6px rgba(0,0,0,0.03)" }}>
+              <div className="prai-detail-card">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "14px" }}>
                   <div>
                     <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                      <h2 style={{ fontSize: "21px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                      <h2 className="prai-banner-name">
                         {activePatientName}
                       </h2>
-                      <span style={{ background: "#ccfbf1", color: "#0f766e", padding: "3px 9px", borderRadius: "8px", fontSize: "12px", fontWeight: 700 }}>
+                      <span className="prai-banner-uhid">
                         {activePatient.patient_id}
                       </span>
-                      <span style={{ background: activePatient.is_inpatient ? "#dbeafe" : "#f1f5f9", color: activePatient.is_inpatient ? "#1e40af" : "#475569", padding: "3px 8px", borderRadius: "8px", fontSize: "11.5px", fontWeight: 700 }}>
+                      <span className="prai-banner-type">
                         {activePatient.is_inpatient ? "Inpatient (IP)" : "Outpatient (OP)"}
                       </span>
                     </div>
 
-                    <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", marginTop: "8px", fontSize: "13px", color: "#475569" }}>
+                    <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", marginTop: "8px", fontSize: "13px", color: "#434C56" }}>
                       <span><strong>Age/Gender:</strong> {activePatient.age || "—"} yrs / {activePatient.gender || "—"}</span>
                       <span><strong>Mobile:</strong> {activePatient.phone || activePatient.family_mobile || "Not recorded"}</span>
                       {records?.encounter && (
@@ -972,46 +921,18 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                   <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
                     <button
                       type="button"
+                      className="prai-btn-primary"
                       onClick={handleOpenWhatsAppDialog}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        height: "40px",
-                        padding: "0 18px",
-                        borderRadius: "10px",
-                        background: "#25D366",
-                        color: "#ffffff",
-                        fontWeight: 700,
-                        fontSize: "13.5px",
-                        border: "none",
-                        cursor: "pointer",
-                        boxShadow: "0 3px 10px rgba(37,211,102,0.35)",
-                        transition: "all 0.15s ease",
-                      }}
                     >
-                      <WhatsAppIcon size={19} />
+                      <WhatsAppIcon size={18} />
                       WhatsApp Outreach
                     </button>
 
                     <button
                       type="button"
+                      className="prai-btn-secondary"
                       onClick={handlePrintSummary}
                       disabled={!records}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "6px",
-                        height: "40px",
-                        padding: "0 14px",
-                        borderRadius: "10px",
-                        background: "#ffffff",
-                        color: "#334155",
-                        fontWeight: 600,
-                        fontSize: "13px",
-                        border: "1.5px solid #cbd5e1",
-                        cursor: records ? "pointer" : "not-allowed",
-                      }}
                     >
                       <PrinterIcon size={15} />
                       Print
@@ -1047,7 +968,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
               </div>
 
               {/* Tabs */}
-              <div style={{ display: "flex", gap: "28px", borderBottom: "1px solid #e2e8f0", padding: "0 6px", background: "#ffffff", borderRadius: "14px 14px 0 0", overflowX: "auto" }}>
+              <div className="prai-tabs">
                 {([
                   ["discharge", "Discharge Summary"],
                   ["journey", "Patient Journey"],
@@ -1060,19 +981,8 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                   <button
                     key={key}
                     type="button"
+                    className={`prai-tab ${activeTab === key ? "is-active" : ""}`}
                     onClick={() => setActiveTab(key)}
-                    style={{
-                      padding: "14px 4px",
-                      background: "none",
-                      border: "none",
-                      borderBottom: activeTab === key ? "2px solid #00828a" : "2px solid transparent",
-                      marginBottom: "-1px",
-                      fontSize: "13.5px",
-                      fontWeight: activeTab === key ? 700 : 500,
-                      color: activeTab === key ? "#0f766e" : "#64748b",
-                      cursor: "pointer",
-                      whiteSpace: "nowrap",
-                    }}
                   >
                     {label}
                   </button>
@@ -1088,7 +998,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                     <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                       {records.timeline.map((t, i) => (
                         <div key={i} style={{ display: "flex", gap: "12px", fontSize: "13px" }}>
-                          <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#00828a", marginTop: "5px", flexShrink: 0 }} />
+                          <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#1B3B5A", marginTop: "5px", flexShrink: 0 }} />
                           <div>
                             <div style={{ fontWeight: 700, color: "#1e293b" }}>{t.title || t.label || t.event || t.type || "Event"}</div>
                             <div style={{ color: "#64748b", fontSize: "12px" }}>
@@ -1179,7 +1089,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                         height: "36px",
                         padding: "0 14px",
                         borderRadius: "8px",
-                        background: "#00828a",
+                        background: "#1B3B5A",
                         color: "#ffffff",
                         fontWeight: 700,
                         fontSize: "12.5px",
@@ -1194,62 +1104,62 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                 </div>
 
                 {loadingRecords ? (
-                  <div style={{ padding: "40px 0", textAlign: "center", color: "#94a3b8", fontSize: "13.5px" }}>
+                  <div style={{ padding: "40px 0", textAlign: "center", color: "#6B7682", fontSize: "13.5px" }}>
                     Loading patient clinical records…
                   </div>
                 ) : (
                   <>
                     {/* Summary Narrative Banner */}
-                    <div style={{ background: "#f0fdfa", border: "1.5px solid #99f6e4", borderLeft: "5px solid #00828a", borderRadius: "10px", padding: "14px 18px", marginBottom: "20px" }}>
+                    <div className="prai-narrative-box">
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                        <span style={{ fontSize: "12px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em", color: "#0f766e" }}>
+                        <span className="prai-narrative-label">
                           Clinical Discharge Summary Narrative
                         </span>
                         {generatedAt && (
-                          <span style={{ fontSize: "11px", color: "#0d9488", fontWeight: 600 }}>
+                          <span style={{ fontSize: "11px", color: "#1B3B5A", fontWeight: 600 }}>
                             AI Generated on {new Date(generatedAt).toLocaleString("en-IN")}
                           </span>
                         )}
                       </div>
-                      <p style={{ fontSize: "13.5px", lineHeight: "1.65", color: "#134e4a", margin: 0 }}>
+                      <p className="prai-narrative-text">
                         {existingDischargeSummaryText || "No recorded discharge summary narrative yet. Click 'Generate AI Summary' to synthesize one from clinical records."}
                       </p>
                     </div>
 
                     {/* Structured Clinical Sections */}
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "20px" }}>
-                      <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "14px 16px" }}>
-                        <div style={{ fontSize: "12px", fontWeight: 700, color: "#00828a", textTransform: "uppercase", marginBottom: "4px" }}>
+                    <div className="prai-clinical-grid">
+                      <div className="prai-clinical-box">
+                        <div className="prai-clinical-label">
                           Presenting Complaints & History
                         </div>
-                        <div style={{ fontSize: "13px", color: "#334155" }}>
+                        <div className="prai-clinical-val">
                           {report?.presenting_complaints || records?.patient?.symptoms || records?.patient?.medical_history || "Routine hospital admission/consultation."}
                         </div>
                       </div>
 
-                      <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "14px 16px" }}>
-                        <div style={{ fontSize: "12px", fontWeight: 700, color: "#00828a", textTransform: "uppercase", marginBottom: "4px" }}>
+                      <div className="prai-clinical-box">
+                        <div className="prai-clinical-label">
                           Diagnosis
                         </div>
-                        <div style={{ fontSize: "13px", color: "#334155", fontWeight: 600 }}>
+                        <div className="prai-clinical-val" style={{ fontWeight: 600 }}>
                           {report?.diagnosis || (records?.prescriptions?.[0] as any)?.diagnosis || "Clinical evaluation completed."}
                         </div>
                       </div>
 
-                      <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "14px 16px" }}>
-                        <div style={{ fontSize: "12px", fontWeight: 700, color: "#00828a", textTransform: "uppercase", marginBottom: "4px" }}>
+                      <div className="prai-clinical-box">
+                        <div className="prai-clinical-label">
                           Treatment & Clinical Course
                         </div>
-                        <div style={{ fontSize: "13px", color: "#334155" }}>
+                        <div className="prai-clinical-val">
                           {report?.clinical_course || report?.treatment_given || (records?.doctor_rounds?.[0] as any)?.assessment || "Administered standard clinical therapy and monitored in ward."}
                         </div>
                       </div>
 
-                      <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "14px 16px" }}>
-                        <div style={{ fontSize: "12px", fontWeight: 700, color: "#00828a", textTransform: "uppercase", marginBottom: "4px" }}>
+                      <div className="prai-clinical-box">
+                        <div className="prai-clinical-label">
                           Condition at Discharge & Advice
                         </div>
-                        <div style={{ fontSize: "13px", color: "#334155" }}>
+                        <div className="prai-clinical-val">
                           {report?.condition_at_discharge ? `${report.condition_at_discharge}. ` : "Hemodynamically stable. "}
                           {report?.advice || (records?.prescriptions?.[0] as any)?.advice || "Follow medication schedule and maintain adequate rest."}
                         </div>
@@ -1283,7 +1193,7 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
                                   <td style={{ padding: "8px 12px", color: "#334155" }}>{m.dosage}</td>
                                   <td style={{ padding: "8px 12px", color: "#334155" }}>{m.frequency}</td>
                                   <td style={{ padding: "8px 12px", color: "#334155" }}>{m.duration}</td>
-                                  <td style={{ padding: "8px 12px", color: "#00828a", fontWeight: 600 }}>{m.instructions}</td>
+                                  <td style={{ padding: "8px 12px", color: "#1B3B5A", fontWeight: 600 }}>{m.instructions}</td>
                                 </tr>
                               ))}
                             </tbody>
