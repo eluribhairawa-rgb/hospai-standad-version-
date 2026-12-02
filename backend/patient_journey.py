@@ -497,8 +497,8 @@ def get_patient_journey(db, patient_id, encounter_type=None, encounter_id=None):
                     "address": patient.get("address"), "email": patient.get("email"),
                 },
                 "encounters": [], "selected": None, "events": [],
-                "financial_summary": {"categories": [], "total_charges": 0, "payments_received": 0, "outstanding": 0, "status": "N/A"},
-                "payments": [], "documents": [],
+                "financial_summary": {"categories": [], "total_charges": 0, "payments_received": 0, "insurance_claimed": 0, "outstanding": 0, "status": "N/A"},
+                "payments": [], "insurance_claims": [], "documents": [],
             }
 
         selected = None
@@ -1068,14 +1068,34 @@ def get_patient_journey(db, patient_id, encounter_type=None, encounter_id=None):
                 {"type": "final_bill", "label": "Final bill", "available": len(invoice_ids) > 0, "ref": None},
             ]
 
-        total_charges = payments_received = outstanding = 0.0
+        total_charges = payments_received = outstanding = refunded_total = 0.0
         for iid in invoice_ids:
-            cursor.execute("SELECT total_amount, paid_amount, due_amount FROM invoices WHERE id = ?", (iid,))
+            cursor.execute(
+                "SELECT total_amount, paid_amount, advance_amount, refunded_amount, due_amount FROM invoices WHERE id = ?",
+                (iid,),
+            )
             inv = cursor.fetchone()
             if inv:
-                total_charges += float(inv["total_amount"] or 0)
-                payments_received += float(inv["paid_amount"] or 0)
-                outstanding += float(inv["due_amount"] or 0)
+                cursor.execute(
+                    "SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS net_paid FROM invoice_payments WHERE invoice_id = ?",
+                    (iid,),
+                )
+                pay_agg = cursor.fetchone()
+                inv_refunded = float(inv["refunded_amount"] or 0)
+                if pay_agg and int(pay_agg["cnt"] or 0) > 0:
+                    inv_net_paid = max(0.0, float(pay_agg["net_paid"] or 0) + float(inv["advance_amount"] or 0))
+                else:
+                    inv_net_paid = max(
+                        0.0,
+                        float(inv["paid_amount"] or 0) + float(inv["advance_amount"] or 0) - inv_refunded,
+                    )
+                inv_due = float(inv["due_amount"] or 0)
+                inv_net_total = round(inv_net_paid + inv_due, 2) if inv_refunded > 0 else float(inv["total_amount"] or 0)
+
+                total_charges += inv_net_total
+                payments_received += inv_net_paid
+                refunded_total += inv_refunded
+                outstanding += inv_due
 
         due_invoices = []
         for iid in invoice_ids:
@@ -1087,8 +1107,9 @@ def get_patient_journey(db, patient_id, encounter_type=None, encounter_id=None):
                                       "due": round(float(inv["due_amount"] or 0), 2)})
 
         categories_sum = sum(amount for _, amount in categories)
-        if categories_sum > total_charges:
-            unaccounted = categories_sum - total_charges
+        net_categories_sum = max(0.0, categories_sum - refunded_total)
+        if net_categories_sum > total_charges:
+            unaccounted = net_categories_sum - total_charges
             total_charges += unaccounted
             pharm_paid = sum(float(r.get("amount") or 0) for r in pharmacy_rows if not r.get("invoice_id"))
             payments_received += min(unaccounted, pharm_paid)
@@ -1189,6 +1210,73 @@ def get_patient_journey(db, patient_id, encounter_type=None, encounter_id=None):
                 "charge": None, "received": None,
             })
 
+        # Insurance claims linked to invoices in this encounter
+        insurance_claims = []
+        insurance_claimed_total = 0.0
+        if invoice_ids:
+            cursor.execute(
+                """
+                SELECT c.id, c.invoice_id, c.insurer_name, c.claim_amount, c.approved_amount,
+                       c.claim_status, c.settlement_status, c.patient_responsibility,
+                       c.membership_ref, c.authorization_ref, c.submitted_at,
+                       i.invoice_no, i.module AS invoice_module
+                FROM insurance_claims c
+                JOIN invoices i ON i.id = c.invoice_id
+                WHERE c.invoice_id = ANY(?)
+                ORDER BY c.submitted_at DESC, c.id DESC
+                """,
+                (list(invoice_ids),),
+            )
+            for ic in cursor.fetchall():
+                amt = float(ic["claim_amount"] or 0)
+                insurance_claimed_total += amt
+                d, t = _split_dt(ic.get("submitted_at"))
+                c_status = (ic.get("claim_status") or "").lower()
+                s_status = (ic.get("settlement_status") or "").lower()
+                if s_status == "paid" or c_status == "settled":
+                    status_label = "Settled"
+                elif c_status == "rejected":
+                    status_label = "Rejected"
+                elif c_status == "closed":
+                    status_label = "Closed (short)"
+                elif s_status == "part_paid":
+                    status_label = "Part paid"
+                else:
+                    status_label = "Awaiting insurer"
+                insurance_claims.append({
+                    "id": ic["id"],
+                    "invoice_id": ic["invoice_id"],
+                    "invoice_no": ic["invoice_no"],
+                    "module": ic.get("invoice_module"),
+                    "insurer_name": ic["insurer_name"],
+                    "membership_ref": ic.get("membership_ref"),
+                    "authorization_ref": ic.get("authorization_ref"),
+                    "claim_amount": round(amt, 2),
+                    "approved_amount": round(float(ic["approved_amount"] or 0), 2) if ic.get("approved_amount") is not None else None,
+                    "claim_status": ic.get("claim_status"),
+                    "settlement_status": ic.get("settlement_status"),
+                    "status_label": status_label,
+                    "submitted_at": _iso(ic.get("submitted_at")),
+                    "date": d,
+                    "time": t,
+                })
+                if d:
+                    events.append({
+                        "date": d,
+                        "time": t,
+                        "type": "insurance_claim",
+                        "title": f"Insurance claimed · {ic['insurer_name']}",
+                        "subtitle": " · ".join(p for p in [
+                            ic["invoice_no"],
+                            f"Claimed ₹{amt:,.2f}",
+                            status_label,
+                            f"Policy {ic['membership_ref']}" if ic.get("membership_ref") else "",
+                        ] if p),
+                        "charge": None,
+                        "received": None,
+                        "invoice_no": ic["invoice_no"],
+                    })
+
         # Prescriptions, pharmacy bills and lab/diagnostics bills & results are part of the journey.
         events = [e for e in events if e.get("date")]
         events.sort(key=lambda e: (e["date"], e.get("time") or ""))
@@ -1212,10 +1300,13 @@ def get_patient_journey(db, patient_id, encounter_type=None, encounter_id=None):
                 "categories": [{"label": label, "amount": amount} for label, amount in categories],
                 "total_charges": round(total_charges, 2),
                 "payments_received": round(payments_received, 2),
+                "refunded": round(refunded_total + (advance_summary["refunded"] if advance_summary else 0.0), 2),
+                "insurance_claimed": round(insurance_claimed_total, 2),
                 "outstanding": round(outstanding, 2),
                 "status": "Settled" if outstanding <= 0 and total_charges > 0 else ("Pending" if total_charges > 0 else "No charges"),
             },
             "payments": payments,
+            "insurance_claims": insurance_claims,
             "due_invoices": due_invoices,
             "documents": documents,
         }

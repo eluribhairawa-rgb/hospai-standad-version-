@@ -65,6 +65,24 @@ type JourneyDocument = { type: string; label: string; available: boolean; ref: n
 
 type JourneyPayment = { date: string; time: string; mode: string; reference: string; invoice_no: string; amount: number };
 
+type JourneyInsuranceClaim = {
+  id: number;
+  invoice_id: number;
+  invoice_no: string;
+  module?: string | null;
+  insurer_name: string;
+  membership_ref?: string | null;
+  authorization_ref?: string | null;
+  claim_amount: number;
+  approved_amount?: number | null;
+  claim_status?: string | null;
+  settlement_status?: string | null;
+  status_label: string;
+  submitted_at?: string | null;
+  date?: string;
+  time?: string;
+};
+
 type JourneyStay = {
   admitted_at?: string | null; discharged?: boolean; days_completed?: number; hours_extra?: number; current_day?: number;
   reason?: string | null; department?: string | null; consulting_doctor?: string | null; admission_type?: string | null;
@@ -102,14 +120,21 @@ type Journey = {
   advances?: { total: number; applied: number; refunded: number; available: number; count: number } | null;
   events: JourneyEvent[];
   due_invoices?: { id: number; invoice_no: string | null; module: string | null; total: number; paid: number; due: number }[];
-  financial_summary: { categories: { label: string; amount: number }[]; total_charges: number; payments_received: number; outstanding: number; status: string };
+  financial_summary: { categories: { label: string; amount: number }[]; total_charges: number; payments_received: number; refunded?: number; insurance_claimed?: number; outstanding: number; status: string };
   payments: JourneyPayment[];
+  insurance_claims?: JourneyInsuranceClaim[];
   documents: JourneyDocument[];
 };
 
 function formatCurrency(amount?: number | null) {
   if (amount === null || amount === undefined) return "—";
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
+  const hasDecimals = Math.abs(amount % 1) > 0.001;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(amount);
 }
 
 function formatDateHeading(iso: string) {
@@ -119,6 +144,7 @@ function formatDateHeading(iso: string) {
 function eventDotColor(type: string) {
   if (type === "discharge" || type === "disposition") return "#16a34a";
   if (type === "nursing_note") return "#7c3aed";
+  if (type === "insurance_claim") return "#6d28d9";
   if (type === "bed_allocated" || type === "bed_released") return "#0ea5e9";
   if (type === "advance") return "#16a34a";
   if (type === "doctor_note" || type === "doctor_transfer") return "#1d4ed8";
@@ -134,7 +160,7 @@ function eventDotColor(type: string) {
 const EVENT_DEPARTMENTS: Record<string, string> = {
   registration: "Registration", admission: "Admission", consultation: "Consultation",
   emergency_registration: "Emergency", vitals: "Vitals",
-  room_charges: "Room & Nursing", payment: "Billing", discharge: "Discharge",
+  room_charges: "Room & Nursing", payment: "Billing", insurance_claim: "Insurance", discharge: "Discharge",
   disposition: "Emergency", nursing_note: "Nursing",
   advance: "Billing", doctor_note: "Doctor Rounds", doctor_transfer: "Doctor Rounds", bed_allocated: "Bed & Ward", bed_released: "Bed & Ward", doctor_round: "Doctor Rounds", observation_note: "Doctor Rounds",
   medication_order: "Pharmacy", surgery: "Surgery",
@@ -490,6 +516,19 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
       extraSections.push({
         title: "Advance Deposits", headers: ["Item", "Amount"],
         rows: [["Advance paid", formatCurrency(a.total)], ["Applied to bills", formatCurrency(a.applied)], ["Refunded", formatCurrency(a.refunded)], ["Available advance", formatCurrency(a.available)]],
+      });
+    }
+    if ((journey.insurance_claims?.length ?? 0) > 0) {
+      extraSections.push({
+        title: "Insurance Claims",
+        headers: ["Insurer", "Invoice", "Policy / Auth", "Status", "Claimed"],
+        rows: (journey.insurance_claims || []).map((ic) => [
+          ic.insurer_name,
+          ic.invoice_no,
+          [ic.membership_ref ? `Policy ${ic.membership_ref}` : "", ic.authorization_ref ? `Auth ${ic.authorization_ref}` : ""].filter(Boolean).join(" · ") || "—",
+          ic.status_label,
+          formatCurrency(ic.claim_amount),
+        ]),
       });
     }
     const patientMobile = splitStoredPhone(journey.patient.phone, journey.patient.phone_country_code);
@@ -983,6 +1022,16 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px", color: "#16a34a", marginTop: "4px" }}>
                     <span>Payments received</span><span>{formatCurrency(fs.payments_received)}</span>
                   </div>
+                  {(fs.refunded ?? 0) > 0 && (
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px", color: "#b45309", marginTop: "4px" }}>
+                      <span>Refunded</span><span>-{formatCurrency(fs.refunded)}</span>
+                    </div>
+                  )}
+                  {(fs.insurance_claimed ?? 0) > 0 && (
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12.5px", color: "#6d28d9", marginTop: "4px" }}>
+                      <span>Insurance claimed</span><span>{formatCurrency(fs.insurance_claimed)}</span>
+                    </div>
+                  )}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12.5px", marginTop: "4px" }}>
                     <span style={{ color: fs.outstanding > 0 ? "#dc2626" : "#64748b" }}>Outstanding</span>
                     <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
@@ -1000,16 +1049,53 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
               <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", padding: "16px 18px" }}>
                 <h3 style={{ fontSize: "13.5px", fontWeight: 800, margin: "0 0 10px", color: "#0f172a" }}>Payments</h3>
                 {journey.payments.length === 0 && <p style={{ fontSize: "12px", color: "#94a3b8" }}>No payments recorded.</p>}
-                {journey.payments.map((p, i) => (
-                  <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "6px 0", borderBottom: i < journey.payments.length - 1 ? "1px solid #f1f5f9" : "none" }}>
-                    <div>
-                      <div style={{ fontSize: "12.5px", fontWeight: 700, color: "#0f172a" }}>{p.date} · {p.time}</div>
-                      <div style={{ fontSize: "11.5px", color: "#64748b" }}>{p.mode} · {p.reference}</div>
+                {journey.payments.map((p, i) => {
+                  const isRefund = p.amount < 0;
+                  return (
+                    <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "6px 0", borderBottom: i < journey.payments.length - 1 ? "1px solid #f1f5f9" : "none" }}>
+                      <div>
+                        <div style={{ fontSize: "12.5px", fontWeight: 700, color: "#0f172a" }}>{p.date} · {p.time}</div>
+                        <div style={{ fontSize: "11.5px", color: isRefund ? "#b45309" : "#64748b" }}>
+                          {isRefund ? `Refund · ${p.mode}` : p.mode} · {p.reference}
+                        </div>
+                      </div>
+                      <strong style={{ fontSize: "13px", color: isRefund ? "#b45309" : "#16a34a" }}>
+                        {isRefund ? `-${formatCurrency(Math.abs(p.amount))}` : formatCurrency(p.amount)}
+                      </strong>
                     </div>
-                    <strong style={{ fontSize: "13px", color: "#16a34a" }}>{formatCurrency(p.amount)}</strong>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
+
+              {(journey.insurance_claims?.length ?? 0) > 0 && (
+                <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", padding: "16px 18px" }}>
+                  <h3 style={{ fontSize: "13.5px", fontWeight: 800, margin: "0 0 10px", color: "#0f172a" }}>Insurance claims</h3>
+                  {(journey.insurance_claims || []).map((ic, i, arr) => {
+                    const statusColors =
+                      ic.status_label === "Settled" ? { bg: "#dcfce7", fg: "#15803d" }
+                      : ic.status_label === "Rejected" ? { bg: "#fee2e2", fg: "#b91c1c" }
+                      : ic.status_label === "Closed (short)" ? { bg: "#fef3c7", fg: "#92400e" }
+                      : ic.status_label === "Part paid" ? { bg: "#e0f2fe", fg: "#0369a1" }
+                      : { bg: "#ede9fe", fg: "#6d28d9" };
+                    return (
+                      <div key={ic.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px", padding: "7px 0", borderBottom: i < arr.length - 1 ? "1px solid #f1f5f9" : "none" }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: "12.5px", fontWeight: 700, color: "#0f172a" }}>{ic.insurer_name}</div>
+                          <div style={{ fontSize: "11.5px", color: "#64748b" }}>
+                            {ic.invoice_no}{ic.membership_ref ? ` · Policy ${ic.membership_ref}` : ""}
+                          </div>
+                          <span style={{ display: "inline-block", marginTop: "4px", fontSize: "10.5px", fontWeight: 700, padding: "2px 8px", borderRadius: "9999px", background: statusColors.bg, color: statusColors.fg }}>
+                            {ic.status_label}
+                          </span>
+                        </div>
+                        <strong style={{ fontSize: "13px", color: "#6d28d9", whiteSpace: "nowrap" }}>
+                          {formatCurrency(ic.claim_amount)}
+                        </strong>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "14px", padding: "16px 18px" }}>
                 <h3 style={{ fontSize: "13.5px", fontWeight: 800, margin: "0 0 10px", color: "#0f172a" }}>Documents</h3>
@@ -1106,6 +1192,11 @@ export default function PatientJourneyPage({ setNotice, onNavigate, selectedPati
             ))}
             <div style={{ borderTop: "1px solid #e2e8f0", marginTop: "8px", paddingTop: "8px", fontSize: "12.5px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", color: "#16a34a" }}><span>Payments received</span><span>{formatCurrency(journey.financial_summary.payments_received)}</span></div>
+              {(journey.financial_summary.refunded ?? 0) > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", color: "#b45309", marginTop: "4px" }}>
+                  <span>Refunded</span><span>-{formatCurrency(journey.financial_summary.refunded)}</span>
+                </div>
+              )}
               
               <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800, color: "#dc2626", marginTop: "4px" }}><span>Amount due</span><span>{formatCurrency(netDueOf(journey))}</span></div>
             </div>

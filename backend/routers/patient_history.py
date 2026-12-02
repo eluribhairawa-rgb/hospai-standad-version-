@@ -66,20 +66,22 @@ def patient_module_history(patient_id: str, module: str, db: Session = Depends(g
             bills_sec = _section(
                 cursor,
                 "Bills & Payments",
-                ["Date", "Invoice", "Paid For", "Mode", "Total", "Paid", "Due", "Receipt", "Status"],
+                ["Date", "Invoice", "Paid For", "Mode", "Total", "Paid", "Refunded", "Due", "Receipt", "Status"],
                 f"""SELECT i.created_at,
                            i.invoice_no,
                            {paid_for_expr},
                            COALESCE(pay.modes, NULLIF(i.payment_mode, ''), '—'),
                            i.total_amount,
-                           i.paid_amount,
+                           COALESCE(pay.net_paid, i.paid_amount),
+                           COALESCE(i.refunded_amount, 0),
                            i.due_amount,
                            COALESCE(pay.receipts, '—'),
                            i.payment_status
                     FROM invoices i
                     LEFT JOIN LATERAL (
                         SELECT string_agg(DISTINCT ip.payment_mode, ', ') AS modes,
-                               string_agg(COALESCE(ip.receipt_no, 'PMT-' || ip.id), ', ' ORDER BY ip.id) AS receipts
+                               string_agg(COALESCE(ip.receipt_no, 'PMT-' || ip.id), ', ' ORDER BY ip.id) AS receipts,
+                               CASE WHEN COUNT(ip.id) > 0 THEN GREATEST(COALESCE(SUM(ip.amount), 0) + COALESCE(i.advance_amount, 0), 0) ELSE NULL END AS net_paid
                         FROM invoice_payments ip
                         WHERE ip.invoice_id = i.id
                     ) pay ON TRUE

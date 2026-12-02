@@ -484,526 +484,560 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
   };
 
   return (
-    <div className="ip-admission-page" style={{ padding: "20px 28px 48px", background: "#f8fafc", minHeight: "100vh" }}>
-      {/* 1. TOP HEADER & BREADCRUMB - Matching DashboardPage */}
-      <div className="hosp-dashboard-top" style={{ marginBottom: "18px" }}>
-        <div>
-          <div className="hosp-dashboard-eyebrow">
-            <span>HospAI</span>
-            <span>/</span>
-            <span>IP Management</span>
-            <span>/</span>
-            <span style={{ color: "#0f172a", fontWeight: 700 }}>Inpatient Admission</span>
-          </div>
-          <h1 className="hosp-dashboard-page-title" style={{ fontSize: "28px", fontWeight: 800, margin: "2px 0 4px", color: "#0f172a" }}>
-            Inpatient Admission & Bed Allocation
-          </h1>
-          <p className="hosp-dashboard-page-subtitle" style={{ fontSize: "13.5px", color: "#64748b", margin: 0 }}>
-            Search an already-registered patient, record the doctor's admission order, and allocate a hospital bed.
-          </p>
-        </div>
-
-        <div className="hosp-dashboard-top-actions" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-          <Button
-            variant="ghost"
-            onClick={() => onNavigate && onNavigate("inpatient-patients")}
-            style={{ background: "#ffffff", border: "1px solid #cbd5e1", fontSize: "13px" }}
-          >
-            View Active Inpatients
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => onNavigate && onNavigate("bed-management")}
-            style={{ background: "#ffffff", border: "1.5px solid #00828a", color: "#00828a", fontWeight: 700, fontSize: "13px" }}
-          >
-            Open Bed Management
-          </Button>
-        </div>
-      </div>
-
-      {/* SEARCH & SELECT REGISTERED PATIENT */}
-      <div
-        style={{
-          background: selectedPatient?.uhid ? "#f0fdf4" : "#ffffff",
-          border: `1.5px solid ${selectedPatient?.uhid ? "#86efac" : "#e2e8f0"}`,
-          borderRadius: "14px",
-          padding: "20px 24px",
-          marginBottom: "22px",
-          boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
-        }}
-      >
-        <div style={{ marginBottom: "12px" }}>
-          <h3 style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a", margin: 0 }}>
-            1. Search Registered Patient
-          </h3>
-          <p style={{ fontSize: "12px", color: "#64748b", margin: "2px 0 0 0" }}>
-            Lookup by UHID, Name, or Mobile number. Patients are registered once at the Registration Desk -- this page only records the admission order and bed.
-          </p>
-        </div>
-
-        <PatientSearchPicker
-          onSelect={(pat) => {
-            const fullPatName = fullPatientName(pat);
-            void handleSelectPatient({
-              uhid: pat.patient_id,
-              patientName: fullPatName,
-              ageGender: `${pat.age ? pat.age + " yrs" : ""} / ${pat.gender || ""}`,
-              mobile: pat.phone ? formatPhone(pat.phone_country_code, pat.phone) : "",
-            });
-            setNotice({ type: "success", message: `Selected patient: ${fullPatName} (${pat.patient_id})` });
-          }}
-        />
-
-        {selectedPatient?.uhid && (
-          <div style={{ marginTop: "16px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div>
-              <strong style={{ fontSize: "15px", color: "#0f172a" }}>{selectedPatient.patientName}</strong>
-              <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "3px" }}>
-                UHID: <span style={{ fontWeight: 700, color: "#2563eb" }}>{selectedPatient.uhid}</span> · {selectedPatient.ageGender} · Mobile: {selectedPatient.mobile}
-              </div>
+    <div className="ip-adm-page">
+      <div className="ip-adm-container">
+        {/* Page Header */}
+        <header className="ip-adm-header">
+          <div>
+            <div className="ip-adm-breadcrumbs">
+              HospAI / IP Management / <strong style={{ color: "#181C1C" }}>Inpatient Admission</strong>
             </div>
-            <Button variant="ghost" onClick={handleClearForm} style={{ fontSize: "12px" }}>
-              Clear Selection
-            </Button>
+            <h1 className="ip-adm-title">Inpatient Admission &amp; Bed Allocation</h1>
+            <p className="ip-adm-subtitle">
+              Search an already-registered patient, record the doctor's admission order, and allocate a hospital bed
+            </p>
           </div>
-        )}
 
-        {selectedPatient?.uhid && registered && (registered.bloodGroup || registered.allergies || registered.address || registered.insurance || registered.symptoms || registered.vitals) && (
-          <div style={{ marginTop: "10px", background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "12px 18px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "8px 18px", fontSize: "12.5px" }}>
-            {([
-              ["Blood group", registered.bloodGroup], ["Allergies", registered.allergies], ["Symptoms at registration", registered.symptoms],
-              ["Vitals at registration", registered.vitals], ["Insurance", registered.insurance], ["Address", registered.address],
-            ] as [string, string | undefined][]).filter(([, v]) => v).map(([label, v]) => (
-              <div key={label}>
-                <div style={{ fontSize: "10.5px", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>{label}</div>
-                <div style={{ color: "#0f172a", fontWeight: 600 }}>{v}</div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Doctor's Order context -- pulled from the IP appointment booked at
-            registration, so bed allocation follows what the doctor actually
-            ordered rather than an arbitrary re-pick. */}
-        {selectedPatient?.uhid && !loadingOrder && (
-          doctorOrder ? (
-            <div style={{ marginTop: "12px", background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "8px", padding: "10px 16px", fontSize: "13px", color: "#1e40af" }}>
-              <strong>Doctor Consultation Found:</strong> Previous booking with <strong>{doctorOrder.doctor}</strong> ({doctorOrder.department}){doctorOrder.date ? ` on ${new Date(doctorOrder.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}` : ""}. Department and Doctor have been pre-filled below and can be adjusted if needed.
-            </div>
-          ) : (
-            <div style={{ marginTop: "12px", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", padding: "10px 16px", fontSize: "13px", color: "#166534" }}>
-              <strong>Direct Inpatient Admission:</strong> Patient verified (UHID: <strong>{selectedPatient.uhid}</strong>). Select the admitting department, consulting doctor, and bed below to complete admission.
-            </div>
-          )
-        )}
-      </div>
-
-      {/* ========================================================================= */}
-      {/* SECTION 2: CLINICAL INPATIENT ADMISSION & BED ALLOTMENT */}
-      {/* ========================================================================= */}
-      <div
-        style={{
-          background: "#ffffff",
-          border: "2px solid #2563eb",
-          borderRadius: "14px",
-          padding: "24px 28px",
-          marginBottom: "24px",
-          boxShadow: "0 2px 8px rgba(37,99,235,0.08)",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "10px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <span style={{ width: "38px", height: "38px", borderRadius: "10px", background: "#eff6ff", color: "#2563eb", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <div className="ip-adm-header-actions">
+            <button
+              type="button"
+              className="ip-adm-btn-outline"
+              onClick={() => onNavigate && onNavigate("inpatient-patients")}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" aria-hidden="true">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+              <span>View Active Inpatients</span>
+            </button>
+            <button
+              type="button"
+              className="ip-adm-btn-outline"
+              onClick={() => onNavigate && onNavigate("bed-management")}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" aria-hidden="true">
                 <path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9" />
               </svg>
-            </span>
-            <div>
-              <h2 style={{ fontSize: "17px", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                2. Inpatient Clinical Admission & Hospital Bed Allotment
-              </h2>
-              <p style={{ fontSize: "12px", color: "#64748b", margin: "2px 0 0 0" }}>
-                Record the admitting consultant, clinical reason, triage priority, and assign a vacant hospital bed.
-              </p>
+              <span>Open Bed Management</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Step 1: Search Registered Patient */}
+        <section
+          aria-label="Search registered patient"
+          className="ip-adm-card"
+          style={{
+            background: selectedPatient?.uhid ? "#F0FDF4" : "#FFFFFF",
+            borderColor: selectedPatient?.uhid ? "#86EFAC" : "#D5DEE7",
+          }}
+        >
+          <div className="ip-adm-card-head">
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span className="ip-adm-step-badge">1</span>
+              <h2 className="ip-adm-card-title">Search Registered Patient</h2>
             </div>
-          </div>
-        </div>
-
-        {/* Row A: Department *, Consulting Doctor *, Admission Type, Acuity */}
-        <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1.2fr 1fr 1fr", gap: "18px", marginBottom: "18px" }}>
-          <div>
-            <Label>Admitting Department <span style={{ color: "#ef4444" }}>*</span></Label>
-            <select
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-              className="pharmacy-rx-search-input"
-              style={{ height: "42px", padding: "0 12px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box" }}
-            >
-              <option value="">
-                {directoryLoading ? "Loading departments..." : departmentOptions.length === 0 ? "No departments -- add them in Doctor Scheduling" : "Select department"}
-              </option>
-              {departmentOptions.map((dept) => (
-                <option key={dept} value={dept}>
-                  {dept}
-                </option>
-              ))}
-            </select>
+            <span className="ip-adm-card-hint">Lookup by UHID, Name, or Mobile number</span>
           </div>
 
-          <div>
-            <Label>Consulting / Admitting Doctor <span style={{ color: "#ef4444" }}>*</span></Label>
-            <select
-              value={consultingDoctor}
-              onChange={(e) => setConsultingDoctor(e.target.value)}
-              disabled={!department}
-              className="pharmacy-rx-search-input"
-              style={{ height: "42px", padding: "0 12px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box" }}
-            >
-              <option value="">
-                {!department ? "Select department first" : filteredDoctors.length === 0 ? `No doctors scheduled in ${department}` : "Select doctor"}
-              </option>
-              {filteredDoctors.map((doc) => (
-                <option key={doc.doctor_name} value={doc.doctor_name}>
-                  {doc.doctor_name} ({doc.department})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-              <Label style={{ margin: 0 }}>Admission Type <span style={{ color: "#ef4444" }}>*</span></Label>
-              <div style={{ display: "flex", gap: "6px" }}>
-                <button
-                  type="button"
-                  onClick={() => setIsCustomTypeMode(!isCustomTypeMode)}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#2563eb",
-                    fontSize: "11px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    padding: "0 2px",
-                  }}
-                  title={isCustomTypeMode ? "Switch to dropdown" : "Type custom admission type"}
-                >
-                  {isCustomTypeMode ? "📋 Dropdown" : "✏️ Custom"}
-                </button>
-                <span style={{ color: "#cbd5e1" }}>|</span>
-                <button
-                  type="button"
-                  onClick={() => setIsManageTypesOpen(true)}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#0891b2",
-                    fontSize: "11px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    padding: "0 2px",
-                  }}
-                  title="Manage available admission types"
-                >
-                  ⚙️ Manage
-                </button>
-              </div>
-            </div>
-
-            {!isCustomTypeMode ? (
-              <select
-                value={admissionType}
-                onChange={(e) => {
-                  if (e.target.value === "__CUSTOM__") {
-                    setIsCustomTypeMode(true);
-                  } else if (e.target.value === "__MANAGE__") {
-                    setIsManageTypesOpen(true);
-                  } else {
-                    setAdmissionType(e.target.value);
-                  }
-                }}
-                className="pharmacy-rx-search-input"
-                style={{ height: "42px", padding: "0 12px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box" }}
-              >
-                <option value="">Select admission type</option>
-                {allAdmissionTypes.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-                <option disabled>──────────</option>
-                <option value="__CUSTOM__">✏️ Type custom admission type...</option>
-                <option value="__MANAGE__">⚙️ Manage admission types...</option>
-              </select>
-            ) : (
-              <div style={{ display: "flex", gap: "6px" }}>
-                <Input
-                  type="text"
-                  value={admissionType}
-                  onChange={(e) => setAdmissionType(e.target.value)}
-                  placeholder="e.g. Maternity / Delivery..."
-                  autoFocus
-                  style={{ height: "42px", flex: 1 }}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    const trimmed = admissionType.trim();
-                    if (trimmed && !allAdmissionTypes.includes(trimmed)) {
-                      saveCustomTypes([...customAdmissionTypes, trimmed]);
-                      setNotice({ type: "success", message: `Saved "${trimmed}" to admission types.` });
-                    }
-                    setIsCustomTypeMode(false);
-                  }}
-                  style={{ height: "42px", whiteSpace: "nowrap", padding: "0 10px", fontSize: "12px" }}
-                  title="Save to options and return to dropdown"
-                >
-                  Done
-                </Button>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <Label>Clinical Acuity / Triage</Label>
-            <select
-              value={triagePriority}
-              onChange={(e) => setTriagePriority(e.target.value as any)}
-              className="pharmacy-rx-search-input"
-              style={{ height: "42px", padding: "0 12px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box" }}
-            >
-              <option value="">Select acuity</option>
-              <option value="Critical">🔴 Critical (ICU Priority)</option>
-              <option value="Urgent">🟡 Urgent (High Dependency)</option>
-              <option value="Stable">🟢 Stable (Standard Ward)</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Row B: Clinical Reason / Diagnosis *, Expected Stay */}
-        <div style={{ display: "grid", gridTemplateColumns: "3fr 1fr", gap: "18px", marginBottom: "18px" }}>
-          <div>
-            <Label>Clinical Reason for Admission / Provisional Diagnosis <span style={{ color: "#ef4444" }}>*</span></Label>
-            <Input
-              type="text"
-              value={reasonForAdmission}
-              onChange={(e) => setReasonForAdmission(e.target.value)}
-              placeholder="e.g. Acute exacerbation of COPD, Post-op monitoring, High grade fever investigation"
-              style={{ height: "42px" }}
-            />
-          </div>
-
-          <div>
-            <Label>Expected Stay (Days)</Label>
-            <Input
-              type="number"
-              min={1}
-              max={60}
-              value={expectedStay}
-              onChange={(e) => setExpectedStay(e.target.value)}
-              placeholder="e.g. 3"
-              style={{ height: "42px" }}
-            />
-          </div>
-        </div>
-
-        {/* Clinical Notes / Pre-Op Instructions */}
-        <div style={{ marginBottom: "22px" }}>
-          <Label>Admission Directives / Pre-Op Instructions (optional)</Label>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={2}
-            placeholder="Special instructions for nursing staff, dietary restrictions, baseline medications..."
-            className="pharmacy-rx-search-input"
-            style={{ width: "100%", padding: "10px 14px", borderRadius: "8px", border: "1px solid #cbd5e1", boxSizing: "border-box", fontSize: "13px" }}
+          <PatientSearchPicker
+            onSelect={(pat) => {
+              const fullPatName = fullPatientName(pat);
+              void handleSelectPatient({
+                uhid: pat.patient_id,
+                patientName: fullPatName,
+                ageGender: `${pat.age ? pat.age + " yrs" : ""} / ${pat.gender || ""}`,
+                mobile: pat.phone ? formatPhone(pat.phone_country_code, pat.phone) : "",
+              });
+              setNotice({ type: "success", message: `Selected patient: ${fullPatName} (${pat.patient_id})` });
+            }}
           />
-        </div>
 
-        {/* PAYER: Self-pay or Insurance */}
-        <div style={{ borderTop: "1.5px solid #e2e8f0", paddingTop: "20px", marginBottom: "22px" }}>
-          <h3 style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a", margin: "0 0 2px" }}>Payer for this Admission</h3>
-          <p style={{ fontSize: "12px", color: "#64748b", margin: "0 0 12px" }}>
-            Choose who pays for this stay. Insurance on the patient's record is filled in automatically; it can be changed later at IP Discharge Billing.
-          </p>
-          <AdmissionPayerFields value={payer} onChange={setPayer} />
-        </div>
-
-        {/* SECTION 6: HOSPITAL BED ALLOCATION */}
-        <div style={{ borderTop: "1.5px solid #e2e8f0", paddingTop: "20px", marginTop: "20px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "10px" }}>
-            <div>
-              <h3 style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a", margin: 0 }}>
-                Select Available Hospital Bed
-              </h3>
-              <p style={{ fontSize: "12px", color: "#64748b", margin: "2px 0 0 0" }}>
-                Select from configured ICU (5 Beds), General Ward (5 Beds), and Single Room (5 Rooms) units.
-              </p>
-            </div>
-
-            {/* Ward Filter Buttons */}
-            <div style={{ display: "flex", gap: "6px" }}>
-              {["All Wards", "ICU", "General", "Single"].map((wf) => (
-                <button
-                  key={wf}
-                  type="button"
-                  onClick={() => setWardFilter(wf)}
-                  style={{
-                    padding: "5px 12px",
-                    borderRadius: "6px",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    border: "1px solid #cbd5e1",
-                    background: wardFilter === wf ? "#2563eb" : "#ffffff",
-                    color: wardFilter === wf ? "#ffffff" : "#475569",
-                    cursor: "pointer",
-                  }}
-                >
-                  {wf}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {loadingBeds ? (
-            <div style={{ padding: "20px", textAlign: "center", color: "#64748b", fontSize: "13px" }}>
-              Loading vacant hospital beds...
-            </div>
-          ) : displayBeds.length === 0 ? (
-            <div style={{ padding: "20px", textAlign: "center", background: "#fff7ed", border: "1px solid #ffedd5", borderRadius: "8px", color: "#c2410c", fontSize: "13px" }}>
-              No available beds matching "{wardFilter}". Please add or clear beds from Bed Management.
-            </div>
-          ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: "12px", marginBottom: "18px" }}>
-              {displayBeds.map((bed) => {
-                const isSelected = selectedBedNo === bed.bed_no;
-                const isIcu = bed.ward.toLowerCase().includes("icu");
-                const isSingle = bed.ward.toLowerCase().includes("single");
-                const badgeColor = isIcu ? "#dc2626" : isSingle ? "#7c3aed" : "#d97706";
-                const badgeBg = isIcu ? "#fee2e2" : isSingle ? "#f3e8ff" : "#fef3c7";
-
-                return (
-                  <div
-                    key={bed.bed_no}
-                    onClick={() => setSelectedBedNo(isSelected ? "" : bed.bed_no)}
-                    style={{
-                      border: isSelected ? "2.5px solid #2563eb" : "1.5px solid #e2e8f0",
-                      background: isSelected ? "#eff6ff" : "#ffffff",
-                      borderRadius: "10px",
-                      padding: "12px 14px",
-                      cursor: "pointer",
-                      transition: "all 0.15s ease",
-                      boxShadow: isSelected ? "0 4px 12px rgba(37,99,235,0.15)" : "0 1px 3px rgba(0,0,0,0.02)",
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                      <span
-                        style={{
-                          fontSize: "10.5px",
-                          fontWeight: 800,
-                          padding: "2px 8px",
-                          borderRadius: "6px",
-                          background: badgeBg,
-                          color: badgeColor,
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        {bed.ward}
-                      </span>
-                      {isSelected && (
-                        <span style={{ background: "#2563eb", color: "#ffffff", width: "18px", height: "18px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: 800 }}>
-                          ✓
-                        </span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: "15px", fontWeight: 800, color: "#0f172a" }}>
-                      Bed {bed.bed_no}
-                    </div>
-                    <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "2px" }}>
-                      Room {bed.room_no} · ₹{bed.daily_rate.toLocaleString("en-IN")}/day
-                    </div>
-                    <div style={{ fontSize: "11px", color: "#16a34a", fontWeight: 600, marginTop: "6px", display: "flex", alignItems: "center", gap: "4px" }}>
-                      <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#16a34a" }} />
-                      Available & Ready
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {chosenBed && (
-            <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "13px", color: "#166534" }}>
-              <span>
-                Selected Bed: <strong>{chosenBed.bed_no}</strong> ({chosenBed.ward} - Room {chosenBed.room_no}) · Daily Rate: <strong>₹{chosenBed.daily_rate.toLocaleString("en-IN")}/day</strong>
-              </span>
-              <Button variant="ghost" onClick={() => setSelectedBedNo("")} style={{ height: "28px", fontSize: "12px", color: "#166534" }}>
-                Clear Bed
+          {selectedPatient?.uhid && (
+            <div
+              style={{
+                background: "#F4F6F9",
+                border: "1px solid #D5DEE7",
+                borderRadius: "10px",
+                padding: "12px 16px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "10px",
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <strong style={{ fontSize: "15px", color: "#181C1C" }}>{selectedPatient.patientName}</strong>
+                <div style={{ fontSize: "12.5px", color: "#434C56", marginTop: "3px" }}>
+                  UHID: <span style={{ fontWeight: 700, color: "#1B3B5A" }}>{selectedPatient.uhid}</span> · {selectedPatient.ageGender} · Mobile: {selectedPatient.mobile}
+                </div>
+              </div>
+              <Button variant="ghost" onClick={handleClearForm} style={{ fontSize: "12px" }}>
+                Clear Selection
               </Button>
             </div>
           )}
-        </div>
 
-        {/* ACTIONS FOOTER */}
-        <div style={{ marginTop: "26px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", borderTop: "1px solid #e2e8f0", paddingTop: "20px" }}>
-          <div style={{ display: "flex", gap: "10px" }}>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={submitting}
-              onClick={() => void handleCompleteAdmission()}
-              style={{
-                background: "#2563eb",
-                borderColor: "#2563eb",
-                padding: "12px 28px",
-                fontSize: "14px",
-                fontWeight: 800,
-                boxShadow: "0 2px 6px rgba(37,99,235,0.25)",
-              }}
-            >
-              {submitting ? "Processing IP Admission…" : "Complete Admission & Allocate Bed ➔"}
-            </Button>
+          {selectedPatient?.uhid && registered && (registered.bloodGroup || registered.allergies || registered.address || registered.insurance || registered.symptoms || registered.vitals) && (
+            <div style={{ background: "#FFFFFF", border: "1px solid #D5DEE7", borderRadius: "10px", padding: "12px 16px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "8px 18px", fontSize: "12.5px" }}>
+              {([
+                ["Blood group", registered.bloodGroup], ["Allergies", registered.allergies], ["Symptoms at registration", registered.symptoms],
+                ["Vitals at registration", registered.vitals], ["Insurance", registered.insurance], ["Address", registered.address],
+              ] as [string, string | undefined][]).filter(([, v]) => v).map(([label, v]) => (
+                <div key={label}>
+                  <div style={{ fontSize: "10.5px", color: "#434C56", fontWeight: 700, textTransform: "uppercase" }}>{label}</div>
+                  <div style={{ color: "#181C1C", fontWeight: 600 }}>{v}</div>
+                </div>
+              ))}
+            </div>
+          )}
 
-            <button
-              type="button"
-              className="btn-clear-outlined"
-              onClick={handlePrintSlip}
-              style={{ padding: "10px 20px", fontSize: "13px", fontWeight: 700, borderRadius: "8px" }}
-            >
-              Print Admission Slip
-            </button>
+          {selectedPatient?.uhid && !loadingOrder && (
+            doctorOrder ? (
+              <div style={{ background: "#E8F0F8", border: "1px solid #D5DEE7", borderRadius: "10px", padding: "10px 16px", fontSize: "13px", color: "#143554" }}>
+                <strong>Doctor Consultation Found:</strong> Previous booking with <strong>{doctorOrder.doctor}</strong> ({doctorOrder.department}){doctorOrder.date ? ` on ${new Date(doctorOrder.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}` : ""}. Department and Doctor have been pre-filled below and can be adjusted if needed.
+              </div>
+            ) : (
+              <div style={{ background: "#DCFCE7", border: "1px solid #86EFAC", borderRadius: "10px", padding: "10px 16px", fontSize: "13px", color: "#14532D" }}>
+                <strong>Direct Inpatient Admission:</strong> Patient verified (UHID: <strong>{selectedPatient.uhid}</strong>). Select the admitting department, consulting doctor, and bed below to complete admission.
+              </div>
+            )
+          )}
+        </section>
 
-            <button
-              type="button"
-              onClick={handleShareWhatsAppSlip}
-              style={{
-                padding: "10px 18px",
-                fontSize: "13px",
-                fontWeight: 700,
-                borderRadius: "8px",
-                background: "#25D366",
-                color: "#ffffff",
-                border: "none",
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-              }}
-            >
-              💬 Share via WhatsApp
-            </button>
+        {/* Step 2: 2-Column Clinical Admission & Summary Workbench */}
+        <div className="ip-adm-workbench">
+          {/* Left Column: Admission Order + Bed Selection */}
+          <div className="ip-adm-left-col">
+            {/* Card A: Inpatient Clinical Admission Order */}
+            <section aria-label="Inpatient clinical admission order" className="ip-adm-card">
+              <div className="ip-adm-card-head ip-adm-card-head--bordered">
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span className="ip-adm-step-badge">2</span>
+                  <h2 className="ip-adm-card-title">Inpatient Clinical Admission Order</h2>
+                </div>
+                <span className="ip-adm-card-hint">Consultant, diagnosis &amp; payor</span>
+              </div>
+
+              {/* 2x2 Consultant & Triage Grid */}
+              <div className="ip-adm-grid-2">
+                <div className="ip-adm-field">
+                  <label htmlFor="ip-dept" className="ip-adm-label">Admitting Department *</label>
+                  <select
+                    id="ip-dept"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    className="ip-adm-select"
+                  >
+                    <option value="">
+                      {directoryLoading ? "Loading departments..." : departmentOptions.length === 0 ? "No departments -- add them in Doctor Scheduling" : "Select department"}
+                    </option>
+                    {departmentOptions.map((dept) => (
+                      <option key={dept} value={dept}>
+                        {dept}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="ip-adm-field">
+                  <label htmlFor="ip-doctor" className="ip-adm-label">Consulting / Admitting Doctor *</label>
+                  <select
+                    id="ip-doctor"
+                    value={consultingDoctor}
+                    onChange={(e) => setConsultingDoctor(e.target.value)}
+                    disabled={!department}
+                    className="ip-adm-select"
+                  >
+                    <option value="">
+                      {!department ? "Select department first" : filteredDoctors.length === 0 ? `No doctors scheduled in ${department}` : "Select doctor"}
+                    </option>
+                    {filteredDoctors.map((doc) => (
+                      <option key={doc.doctor_name} value={doc.doctor_name}>
+                        {doc.doctor_name} ({doc.department})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="ip-adm-field">
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
+                    <label htmlFor="ip-type" className="ip-adm-label">Admission Type *</label>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                      <button
+                        type="button"
+                        onClick={() => setIsCustomTypeMode(!isCustomTypeMode)}
+                        style={{ background: "none", border: "none", color: "#1B3B5A", fontWeight: 600, cursor: "pointer", padding: 0, fontSize: "12px" }}
+                        title={isCustomTypeMode ? "Switch to dropdown" : "Type custom admission type"}
+                      >
+                        {isCustomTypeMode ? "Dropdown" : "Custom"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsManageTypesOpen(true)}
+                        style={{ background: "none", border: "none", color: "#434C56", fontWeight: 500, cursor: "pointer", padding: 0, fontSize: "12px" }}
+                        title="Manage available admission types"
+                      >
+                        Manage
+                      </button>
+                    </div>
+                  </div>
+
+                  {!isCustomTypeMode ? (
+                    <select
+                      id="ip-type"
+                      value={admissionType}
+                      onChange={(e) => {
+                        if (e.target.value === "__CUSTOM__") {
+                          setIsCustomTypeMode(true);
+                        } else if (e.target.value === "__MANAGE__") {
+                          setIsManageTypesOpen(true);
+                        } else {
+                          setAdmissionType(e.target.value);
+                        }
+                      }}
+                      className="ip-adm-select"
+                    >
+                      <option value="">Select admission type</option>
+                      {allAdmissionTypes.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                      <option disabled>──────────</option>
+                      <option value="__CUSTOM__">Type custom admission type...</option>
+                      <option value="__MANAGE__">Manage admission types...</option>
+                    </select>
+                  ) : (
+                    <div style={{ display: "flex", gap: "6px" }}>
+                      <input
+                        id="ip-type"
+                        type="text"
+                        value={admissionType}
+                        onChange={(e) => setAdmissionType(e.target.value)}
+                        placeholder="e.g. Maternity / Delivery..."
+                        autoFocus
+                        className="ip-adm-input"
+                        style={{ flex: 1 }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const trimmed = admissionType.trim();
+                          if (trimmed && !allAdmissionTypes.includes(trimmed)) {
+                            saveCustomTypes([...customAdmissionTypes, trimmed]);
+                            setNotice({ type: "success", message: `Saved "${trimmed}" to admission types.` });
+                          }
+                          setIsCustomTypeMode(false);
+                        }}
+                        className="ip-adm-btn-outline"
+                        style={{ padding: "6px 10px", fontSize: "12px", whiteSpace: "nowrap" }}
+                        title="Save to options and return to dropdown"
+                      >
+                        Done
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="ip-adm-field">
+                  <label htmlFor="ip-acuity" className="ip-adm-label">Clinical Acuity / Triage</label>
+                  <select
+                    id="ip-acuity"
+                    value={triagePriority}
+                    onChange={(e) => setTriagePriority(e.target.value as any)}
+                    className="ip-adm-select"
+                  >
+                    <option value="">Select acuity</option>
+                    <option value="Critical">Critical (ICU Priority)</option>
+                    <option value="Urgent">Urgent (High Dependency)</option>
+                    <option value="Stable">Stable (Standard Ward)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Reason & Expected Stay */}
+              <div className="ip-adm-reason-row">
+                <div className="ip-adm-field">
+                  <label htmlFor="ip-reason" className="ip-adm-label">
+                    Clinical Reason for Admission / Provisional Diagnosis *
+                  </label>
+                  <input
+                    id="ip-reason"
+                    type="text"
+                    value={reasonForAdmission}
+                    onChange={(e) => setReasonForAdmission(e.target.value)}
+                    placeholder="e.g. Acute exacerbation of COPD, Post-op monitoring, High grade fever investigation"
+                    className="ip-adm-input"
+                  />
+                </div>
+
+                <div className="ip-adm-field">
+                  <label htmlFor="ip-stay" className="ip-adm-label">Expected Stay (Days)</label>
+                  <input
+                    id="ip-stay"
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={expectedStay}
+                    onChange={(e) => setExpectedStay(e.target.value)}
+                    placeholder="e.g. 3"
+                    className="ip-adm-input"
+                    style={{ fontVariantNumeric: "tabular-nums" }}
+                  />
+                </div>
+              </div>
+
+              {/* Admission Directives */}
+              <div className="ip-adm-field">
+                <label htmlFor="ip-directives" className="ip-adm-label">
+                  Admission Directives / Pre-Op Instructions (optional)
+                </label>
+                <textarea
+                  id="ip-directives"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={2}
+                  placeholder="Special instructions for nursing staff, dietary restrictions, baseline medications..."
+                  className="ip-adm-textarea"
+                />
+              </div>
+
+              {/* Payor Selection */}
+              <div style={{ borderTop: "1px solid #D5DEE7", paddingTop: "12px" }}>
+                <div style={{ marginBottom: "8px" }}>
+                  <div style={{ fontSize: "13px", fontWeight: 700, color: "#181C1C" }}>Payor for this Admission</div>
+                  <div style={{ fontSize: "12px", color: "#434C56" }}>Can be updated later at IP Discharge Billing</div>
+                </div>
+                <AdmissionPayerFields value={payer} onChange={setPayer} />
+              </div>
+            </section>
+
+            {/* Card B: Select Available Hospital Bed */}
+            <section aria-label="Select available hospital bed" className="ip-adm-card">
+              <div className="ip-adm-card-head ip-adm-card-head--bordered">
+                <div>
+                  <h2 className="ip-adm-card-title">Select Available Hospital Bed</h2>
+                  <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#434C56" }}>
+                    Select from configured ICU, General Ward, and Single Room units
+                  </p>
+                </div>
+
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                  {["All Wards", "ICU", "General", "Single"].map((wf) => {
+                    const active = wardFilter === wf;
+                    return (
+                      <button
+                        key={wf}
+                        type="button"
+                        onClick={() => setWardFilter(wf)}
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: "6px",
+                          fontSize: "12px",
+                          fontWeight: active ? 700 : 500,
+                          border: active ? "1px solid #1B3B5A" : "1px solid #D5DEE7",
+                          background: active ? "#1B3B5A" : "#FFFFFF",
+                          color: active ? "#FFFFFF" : "#434C56",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {wf}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {loadingBeds ? (
+                <div style={{ padding: "20px", textAlign: "center", color: "#434C56", fontSize: "13px" }}>
+                  Loading vacant hospital beds...
+                </div>
+              ) : displayBeds.length === 0 ? (
+                <div style={{ padding: "20px", textAlign: "center", background: "#FEF3C7", border: "1px solid #FDE68A", borderRadius: "10px", color: "#78350F", fontSize: "13px" }}>
+                  No available beds matching "{wardFilter}". Please add or clear beds from Bed Management.
+                </div>
+              ) : (
+                <div className="ip-adm-bed-grid">
+                  {displayBeds.map((bed) => {
+                    const isSelected = selectedBedNo === bed.bed_no;
+                    const isIcu = bed.ward.toLowerCase().includes("icu");
+                    const isSingle = bed.ward.toLowerCase().includes("single");
+                    const badgeColor = isIcu ? "#93000A" : isSingle ? "#0F1D2E" : "#78350F";
+                    const badgeBg = isIcu ? "#FFDAD6" : isSingle ? "#E2EBF3" : "#FEF3C7";
+
+                    return (
+                      <button
+                        key={bed.bed_no}
+                        type="button"
+                        onClick={() => setSelectedBedNo(isSelected ? "" : bed.bed_no)}
+                        className={`ip-adm-bed-card ${isSelected ? "is-selected" : ""}`}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+                          <span
+                            style={{
+                              fontSize: "11px",
+                              fontWeight: 700,
+                              padding: "2px 8px",
+                              borderRadius: "999px",
+                              background: badgeBg,
+                              color: badgeColor,
+                              textTransform: "uppercase",
+                              letterSpacing: "0.04em",
+                            }}
+                          >
+                            {bed.ward}
+                          </span>
+                          {isSelected ? (
+                            <span style={{ background: "#1B3B5A", color: "#FFFFFF", width: "18px", height: "18px", borderRadius: "999px", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: 700 }}>
+                              ✓
+                            </span>
+                          ) : (
+                            <span style={{ width: "8px", height: "8px", borderRadius: "999px", background: "#15803D" }} aria-hidden="true" />
+                          )}
+                        </div>
+                        <div style={{ fontSize: "15px", fontWeight: 700, color: "#181C1C", paddingTop: "4px" }}>
+                          Bed {bed.bed_no}
+                        </div>
+                        <div style={{ fontSize: "12px", color: "#434C56", fontVariantNumeric: "tabular-nums" }}>
+                          Room {bed.room_no} · ₹{bed.daily_rate.toLocaleString("en-IN")}/day
+                        </div>
+                        <div style={{ fontSize: "12px", color: "#15803D", fontWeight: 600, paddingTop: "4px" }}>
+                          Available &amp; Ready
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {chosenBed && (
+                <div style={{ background: "#DCFCE7", border: "1px solid #86EFAC", borderRadius: "10px", padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "13px", color: "#14532D" }}>
+                  <span>
+                    Selected Bed: <strong>{chosenBed.bed_no}</strong> ({chosenBed.ward} - Room {chosenBed.room_no}) · Daily Rate: <strong>₹{chosenBed.daily_rate.toLocaleString("en-IN")}/day</strong>
+                  </span>
+                  <Button variant="ghost" onClick={() => setSelectedBedNo("")} style={{ height: "28px", fontSize: "12px", color: "#14532D" }}>
+                    Clear Bed
+                  </Button>
+                </div>
+              )}
+            </section>
           </div>
 
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={handleClearForm}
-            style={{ fontSize: "13px", color: "#64748b" }}
-          >
-            Clear Form
-          </Button>
+          {/* Right Column: Sticky Admission Summary & Actions */}
+          <div className="ip-adm-sticky-col">
+            {/* Summary Card */}
+            <section aria-label="Admission summary" className="ip-adm-card">
+              <div className="ip-adm-card-head ip-adm-card-head--bordered" style={{ justifyContent: "flex-start" }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" aria-hidden="true">
+                  <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                  <rect x="9" y="3" width="6" height="4" rx="1" />
+                  <line x1="9" y1="12" x2="15" y2="12" />
+                  <line x1="9" y1="16" x2="13" y2="16" />
+                </svg>
+                <h2 className="ip-adm-card-title">Admission Summary</h2>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "12.5px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                  <span style={{ color: "#434C56" }}>Patient</span>
+                  <strong style={{ color: "#181C1C", textAlign: "right" }}>
+                    {selectedPatient?.patientName || "Not selected"}
+                  </strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                  <span style={{ color: "#434C56" }}>Department</span>
+                  <strong style={{ color: "#181C1C", textAlign: "right" }}>
+                    {department || "—"}
+                  </strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                  <span style={{ color: "#434C56" }}>Admitting Doctor</span>
+                  <strong style={{ color: "#181C1C", textAlign: "right" }}>
+                    {consultingDoctor || "—"}
+                  </strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                  <span style={{ color: "#434C56" }}>Payor Type</span>
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      fontWeight: 700,
+                      padding: "2px 8px",
+                      borderRadius: "999px",
+                      background: "#E2EBF3",
+                      color: "#0F1D2E",
+                    }}
+                  >
+                    {payer.payer_type === "insurance" ? (payer.insurance_provider || "Insurance") : "Self-pay"}
+                  </span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", borderTop: "1px solid #D5DEE7", paddingTop: "10px" }}>
+                  <span style={{ color: "#434C56" }}>Selected Bed</span>
+                  <strong style={{ color: "#1B3B5A", textAlign: "right" }}>
+                    {chosenBed ? `Bed ${chosenBed.bed_no} (${chosenBed.ward})` : "None selected"}
+                  </strong>
+                </div>
+              </div>
+            </section>
+
+            {/* Action Card */}
+            <section aria-label="Admission actions" className="ip-adm-card" style={{ gap: "8px" }}>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleCompleteAdmission()}
+                className="ip-adm-btn-primary"
+                style={{ width: "100%" }}
+              >
+                <span>{submitting ? "Processing IP Admission…" : "Complete Admission & Allocate Bed"}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </button>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                <button
+                  type="button"
+                  onClick={handlePrintSlip}
+                  className="ip-adm-btn-outline"
+                  style={{ padding: "6px 10px", fontSize: "12px" }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" aria-hidden="true">
+                    <polyline points="6 9 6 2 18 2 18 9" />
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                    <rect x="6" y="14" width="12" height="8" />
+                  </svg>
+                  <span>Print Slip</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleShareWhatsAppSlip}
+                  className="ip-adm-btn-outline"
+                  style={{ padding: "6px 10px", fontSize: "12px" }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                  <span>Share WhatsApp</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleClearForm}
+                className="ip-adm-btn-outline"
+                style={{ width: "100%", padding: "6px 10px", fontSize: "12px", background: "#EFF3F7", color: "#434C56" }}
+              >
+                <span>Clear Form</span>
+              </button>
+            </section>
+          </div>
         </div>
       </div>
 

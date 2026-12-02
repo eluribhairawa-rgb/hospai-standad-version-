@@ -359,6 +359,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
     countValue: number;
     rows: { channel: string; details: string; amount: number }[];
   } | null>(null);
+  const [refundsModalOpen, setRefundsModalOpen] = useState(false);
 
   const openSalesDrilldown = () => {
     const s = summary;
@@ -668,463 +669,334 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
     <div
       className="pharmacy-overview-root"
       style={{
-        padding: "1.25rem 1.75rem 2.5rem",
-        maxWidth: "1480px",
+        padding: "24px",
+        maxWidth: "1440px",
         margin: "0 auto",
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-        color: "#0f172a",
-        backgroundColor: "#f8fafc",
+        color: "#181C1C",
+        backgroundColor: "#F4F6F9",
         minHeight: "100vh",
       }}
     >
-      {/* ========================================================================= */}
-      {/* 1. TOP HEADER & BREADCRUMB - MATCHING DASHBOARDPAGE EXACTLY */}
-      {/* ========================================================================= */}
-      <div className="hosp-dashboard-top" style={{ marginBottom: "1.25rem" }}>
-        <div>
-          <div className="hosp-dashboard-eyebrow">
-            <span>HospAI</span>
-            <span>/</span>
-            <span>Pharmacy</span>
-            <span>/</span>
-            <span style={{ color: "#0f172a", fontWeight: 700 }}>Overview</span>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginTop: "2px" }}>
-            <div
-              style={{
-                width: "42px",
-                height: "42px",
-                borderRadius: "10px",
-                background: "#e6f9f5",
-                border: "1.5px solid #a7f3d0",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#00828a",
-                boxShadow: "0 2px 6px rgba(0, 130, 138, 0.12)",
-              }}
-            >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <div className="pharm-ov-top-stack">
+        {/* ========================================================================= */}
+        {/* 1. TOP HEADER BAR CARD */}
+        {/* ========================================================================= */}
+        <header className="pharm-ov-header">
+          <div className="pharm-ov-brand">
+            <div className="pharm-ov-brand-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="4" />
                 <path d="M12 8v8" />
                 <path d="M8 12h8" />
               </svg>
             </div>
-            <div>
-              <h1 className="hosp-dashboard-page-title" style={{ fontSize: "28px", fontWeight: 800, margin: 0, color: "#0f172a" }}>
-                Pharmacy Overview
-              </h1>
-              <p className="hosp-dashboard-page-subtitle" style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
-                Safe Medicines. Better Care.
-              </p>
+            <div className="pharm-ov-brand-text">
+              <span className="pharm-ov-breadcrumb">
+                <span>HospAI</span>
+                <span>/</span>
+                <span>Pharmacy</span>
+                <span>/</span>
+                <strong>Overview</strong>
+              </span>
+              <h1 className="pharm-ov-title">Pharmacy Overview</h1>
+              <p className="pharm-ov-subtitle">Safe Medicines. Better Care.</p>
             </div>
           </div>
-        </div>
 
-        {/* Global Search + Date Selector + Notification Bell + Live Refresh */}
-        <div className="hosp-dashboard-top-actions" style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <form onSubmit={handleGlobalSearch} style={{ position: "relative", width: "280px" }}>
-            <span style={{ position: "absolute", left: "13px", top: "50%", transform: "translateY(-50%)", color: "#94a3b8", display: "flex", pointerEvents: "none" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </span>
-            <input
-              type="text"
-              className="search-input-with-icon"
-              placeholder="Search patient, medicine, invoice..."
-              value={globalSearch}
-              onChange={(e) => setGlobalSearch(e.target.value)}
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                height: "36px",
-                borderRadius: "8px",
-                border: "1px solid #cbd5e1",
-                fontSize: "12.5px",
-                outline: "none",
-                background: "#ffffff",
-                boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+          {/* Global Search + Date Selector + Live Refresh + Notification Bell */}
+          <div className="pharm-ov-header-controls">
+            <form onSubmit={handleGlobalSearch} className="pharm-ov-search-wrap">
+              <span className="pharm-ov-search-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+              </span>
+              <input
+                type="text"
+                className="pharm-ov-search-input"
+                aria-label="Search patient, medicine, invoice"
+                placeholder="Search patient, medicine, invoice..."
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+              />
+            </form>
+
+            <DateCalendarPicker
+              value={dateRange}
+              onChange={setDateRange}
+              formatLabel={(iso) => {
+                const formatted = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(parseIsoDate(iso));
+                return iso === toIsoDate(new Date()) ? `Today (${formatted})` : formatted;
               }}
             />
-          </form>
 
-          <DateCalendarPicker
-            value={dateRange}
-            onChange={setDateRange}
-            formatLabel={(iso) => {
-              const formatted = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(parseIsoDate(iso));
-              return iso === toIsoDate(new Date()) ? `Today (${formatted})` : formatted;
-            }}
-          />
-
-          {/* Live Data Refresh Button */}
-          <button
-            type="button"
-            onClick={() => void loadData(true)}
-            disabled={refreshing}
-            title="Refresh Live Data"
-            style={{
-              padding: "7px 12px",
-              borderRadius: "8px",
-              border: "1px solid #cbd5e1",
-              background: "#ffffff",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              fontSize: "12px",
-              fontWeight: 600,
-              color: "#334155",
-              cursor: refreshing ? "not-allowed" : "pointer",
-              boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
-            }}
-          >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#00828a"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ transform: refreshing ? "rotate(360deg)" : "none", transition: "transform 0.6s ease" }}
+            {/* Live Data Refresh Button */}
+            <button
+              type="button"
+              className="pharm-ov-live-btn"
+              onClick={() => void loadData(true)}
+              disabled={refreshing}
+              title="Refresh Live Data"
             >
-              <path d="M23 4v6h-6" />
-              <path d="M1 20v-6h6" />
-              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-            </svg>
-            <span>{refreshing ? "Refreshing..." : "Live"}</span>
-          </button>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#1B3B5A"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ transform: refreshing ? "rotate(360deg)" : "none", transition: "transform 0.6s ease" }}
+              >
+                <path d="M23 4v6h-6" />
+                <path d="M1 20v-6h6" />
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+              </svg>
+              <span>{refreshing ? "Refreshing..." : "Live"}</span>
+            </button>
 
-          {/* Notification Bell */}
+            {/* Notification Bell */}
+            <button
+              type="button"
+              className="pharm-ov-bell-btn"
+              aria-label="Notifications"
+              title="Notifications"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              {((summary?.low_stock_count || 0) + (summary?.expired_count || 0)) > 0 && (
+                <span style={{ position: "absolute", top: "7px", right: "8px", width: "6px", height: "6px", borderRadius: "50%", background: "#BA1A1A" }} />
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* ========================================================================= */}
+        {/* 2. PRIMARY ACTION BUTTONS ROW (ROLE-BASED HIERARCHY) */}
+        {/* ========================================================================= */}
+        <section aria-label="Pharmacy quick actions" className="pharm-ov-actions">
           <button
             type="button"
-            title="Notifications"
-            style={{
-              width: "36px",
-              height: "36px",
-              borderRadius: "8px",
-              border: "1px solid #cbd5e1",
-              background: "#ffffff",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              position: "relative",
-              color: "#64748b",
-            }}
+            className="pharm-ov-btn pharm-ov-btn-primary"
+            onClick={() => onNavigate("pharmacy-op-dispense")}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="8.5" cy="7" r="4" />
+              <line x1="20" y1="8" x2="20" y2="14" />
+              <line x1="23" y1="11" x2="17" y2="11" />
             </svg>
-            {((summary?.low_stock_count || 0) + (summary?.expired_count || 0)) > 0 && (
-              <span style={{ position: "absolute", top: "7px", right: "8px", width: "6px", height: "6px", borderRadius: "50%", background: "#ef4444" }} />
-            )}
+            <span>OP Dispense</span>
           </button>
-        </div>
-      </div>
 
-      {/* ========================================================================= */}
-      {/* 2. PROMINENT PRIMARY ACTIONS BAR */}
-      {/* ========================================================================= */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "10px",
-          marginBottom: "1.25rem",
-          overflowX: "auto",
-          paddingBottom: "4px",
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => onNavigate("pharmacy-op-dispense")}
-          style={{
-            background: "#00828a",
-            color: "#ffffff",
-            border: "none",
-            borderRadius: "8px",
-            padding: "9px 16px",
-            fontSize: "13px",
-            fontWeight: 700,
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "7px",
-            cursor: "pointer",
-            boxShadow: "0 2px 4px rgba(0,130,138,0.25)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-            <circle cx="8.5" cy="7" r="4" />
-            <line x1="20" y1="8" x2="20" y2="14" />
-            <line x1="23" y1="11" x2="17" y2="11" />
-          </svg>
-          <span>OP Dispense</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate("pharmacy-ip-dispense")}
-          style={{
-            background: "#0f172a",
-            color: "#ffffff",
-            border: "none",
-            borderRadius: "8px",
-            padding: "9px 16px",
-            fontSize: "13px",
-            fontWeight: 700,
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "7px",
-            cursor: "pointer",
-            boxShadow: "0 2px 4px rgba(15,23,42,0.2)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M2 4v16" />
-            <path d="M2 8h18a2 2 0 0 1 2 2v10" />
-            <path d="M2 17h20" />
-            <path d="M6 8v9" />
-          </svg>
-          <span>IP Dispense</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleOpenEmergencyModal}
-          style={{
-            background: "#dc2626",
-            color: "#ffffff",
-            border: "none",
-            borderRadius: "8px",
-            padding: "9px 16px",
-            fontSize: "13px",
-            fontWeight: 700,
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "7px",
-            cursor: "pointer",
-            boxShadow: "0 2px 4px rgba(220,38,38,0.25)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-          </svg>
-          <span>Emergency Dispense</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleOpenNewPr()}
-          style={{
-            background: "#ffffff",
-            color: "#334155",
-            border: "1px solid #cbd5e1",
-            borderRadius: "8px",
-            padding: "9px 15px",
-            fontSize: "13px",
-            fontWeight: 600,
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "7px",
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-            <polyline points="14 2 14 8 20 8" />
-            <line x1="12" y1="18" x2="12" y2="12" />
-            <line x1="9" y1="15" x2="15" y2="15" />
-          </svg>
-          <span>New Purchase Request</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate("pharmacy-purchases-grn")}
-          style={{
-            background: "#ffffff",
-            color: "#334155",
-            border: "1px solid #cbd5e1",
-            borderRadius: "8px",
-            padding: "9px 15px",
-            fontSize: "13px",
-            fontWeight: 600,
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "7px",
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="21 8 21 21 3 21 3 8" />
-            <rect x="1" y="3" width="22" height="5" />
-            <line x1="10" y1="12" x2="14" y2="12" />
-          </svg>
-          <span>Receive GRN</span>
-        </button>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 3. EXECUTIVE KPI SECTION (6 DYNAMIC CARDS) -- EXACT SAME AS MAIN DASHBOARD */}
-      {/* ========================================================================= */}
-      <div className="hosp-kpi-row" style={{ marginBottom: "1.25rem" }}>
-        <button
-          type="button"
-          className="hosp-kpi-card hosp-clickable-card"
-          style={{ "--kpi-accent": "linear-gradient(135deg,#10b981,#059669)" } as React.CSSProperties}
-          onClick={openSalesDrilldown}
-          title="Click to view detailed sales breakdown"
-        >
-          <div className="hosp-kpi-icon" style={{ background: "linear-gradient(135deg,#10b981,#059669)" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="9" cy="21" r="1" />
-              <circle cx="20" cy="21" r="1" />
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+          <button
+            type="button"
+            className="pharm-ov-btn pharm-ov-btn-secondary"
+            onClick={() => onNavigate("pharmacy-ip-dispense")}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 4v16" />
+              <path d="M2 8h18a2 2 0 0 1 2 2v10" />
+              <path d="M2 17h20" />
+              <path d="M6 8v9" />
             </svg>
-          </div>
-          <div className="hosp-kpi-body">
-            <p className="hosp-kpi-label">Today's Sales</p>
-            <h3 className="hosp-kpi-value">₹{(summary?.sales_today ?? 0).toLocaleString("en-IN")}</h3>
-            <span className="hosp-kpi-sub">
+            <span>IP Dispense</span>
+          </button>
+
+          <button
+            type="button"
+            className="pharm-ov-btn pharm-ov-btn-urgent"
+            onClick={handleOpenEmergencyModal}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+            <span>Emergency Dispense</span>
+          </button>
+
+          <span className="pharm-ov-actions-divider" aria-hidden="true" />
+
+          <button
+            type="button"
+            className="pharm-ov-btn pharm-ov-btn-outline"
+            onClick={() => handleOpenNewPr()}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="12" y1="18" x2="12" y2="12" />
+              <line x1="9" y1="15" x2="15" y2="15" />
+            </svg>
+            <span>New Purchase Request</span>
+          </button>
+
+          <button
+            type="button"
+            className="pharm-ov-btn pharm-ov-btn-outline"
+            onClick={() => onNavigate("pharmacy-purchases-grn")}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="21 8 21 21 3 21 3 8" />
+              <rect x="1" y="3" width="22" height="5" />
+              <line x1="10" y1="12" x2="14" y2="12" />
+            </svg>
+            <span>Receive GRN</span>
+          </button>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* 3. 8 KPI CARDS IN BALANCED 4x2 GRID */}
+        {/* ========================================================================= */}
+        <section aria-label="Pharmacy metrics" className="pharm-ov-kpi-grid">
+          <button
+            type="button"
+            className="pharm-ov-kpi-card"
+            onClick={openSalesDrilldown}
+            title="Click to view detailed sales breakdown"
+          >
+            <div className="pharm-ov-kpi-icon pharm-ov-kpi-icon--primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="9" cy="21" r="1" />
+                <circle cx="20" cy="21" r="1" />
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+              </svg>
+            </div>
+            <p className="pharm-ov-kpi-label">Today's Sales</p>
+            <h3 className="pharm-ov-kpi-val">₹{(summary?.sales_today ?? 0).toLocaleString("en-IN")}</h3>
+            <span className="pharm-ov-kpi-sub">
               {salesTrendPercent !== null
                 ? `${salesTrendPercent >= 0 ? "▲ +" : "▼ "}${salesTrendPercent}% vs yesterday`
                 : `Previous day: ₹${(summary?.sales_yesterday ?? 0).toLocaleString("en-IN")}`}
             </span>
-          </div>
-        </button>
+          </button>
 
-        <button
-          type="button"
-          className="hosp-kpi-card hosp-clickable-card"
-          style={{ "--kpi-accent": "linear-gradient(135deg,#3b82f6,#2563eb)" } as React.CSSProperties}
-          onClick={openOpSalesDrilldown}
-          title="Click to view OPD dispensing breakdown"
-        >
-          <div className="hosp-kpi-icon" style={{ background: "linear-gradient(135deg,#3b82f6,#2563eb)" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-            </svg>
-          </div>
-          <div className="hosp-kpi-body">
-            <p className="hosp-kpi-label">OP Sales</p>
-            <h3 className="hosp-kpi-value">₹{(summary?.opd_sales_today ?? 0).toLocaleString("en-IN")}</h3>
-            <span className="hosp-kpi-sub">{summary?.opd_prescriptions_count ?? 0} counter bills</span>
-          </div>
-        </button>
+          <button
+            type="button"
+            className="pharm-ov-kpi-card"
+            onClick={openOpSalesDrilldown}
+            title="Click to view OPD dispensing breakdown"
+          >
+            <div className="pharm-ov-kpi-icon pharm-ov-kpi-icon--primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+              </svg>
+            </div>
+            <p className="pharm-ov-kpi-label">OP Sales</p>
+            <h3 className="pharm-ov-kpi-val">₹{(summary?.opd_sales_today ?? 0).toLocaleString("en-IN")}</h3>
+            <span className="pharm-ov-kpi-sub">{summary?.opd_prescriptions_count ?? 0} counter bills</span>
+          </button>
 
-        <button
-          type="button"
-          className="hosp-kpi-card hosp-clickable-card"
-          style={{ "--kpi-accent": "linear-gradient(135deg,#8b5cf6,#6d28d9)" } as React.CSSProperties}
-          onClick={openIpdDrilldown}
-          title="Click to view IPD ward consumption breakdown"
-        >
-          <div className="hosp-kpi-icon" style={{ background: "linear-gradient(135deg,#8b5cf6,#6d28d9)" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M2 4v16" />
-              <path d="M2 8h18a2 2 0 0 1 2 2v10" />
-              <path d="M2 17h20" />
-            </svg>
-          </div>
-          <div className="hosp-kpi-body">
-            <p className="hosp-kpi-label">IPD Pharmacy Charges</p>
-            <h3 className="hosp-kpi-value">₹{(summary?.ipd_consumption_today ?? 0).toLocaleString("en-IN")}</h3>
-            <span className="hosp-kpi-sub">{summary?.ipd_indents_count ?? 0} ward issues posted</span>
-          </div>
-        </button>
+          <button
+            type="button"
+            className="pharm-ov-kpi-card"
+            onClick={openIpdDrilldown}
+            title="Click to view IPD ward consumption breakdown"
+          >
+            <div className="pharm-ov-kpi-icon pharm-ov-kpi-icon--primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 4v16" />
+                <path d="M2 8h18a2 2 0 0 1 2 2v10" />
+                <path d="M2 17h20" />
+              </svg>
+            </div>
+            <p className="pharm-ov-kpi-label">IPD Pharmacy Charges</p>
+            <h3 className="pharm-ov-kpi-val">₹{(summary?.ipd_consumption_today ?? 0).toLocaleString("en-IN")}</h3>
+            <span className="pharm-ov-kpi-sub">{summary?.ipd_indents_count ?? 0} ward issues posted</span>
+          </button>
 
-        <button
-          type="button"
-          className="hosp-kpi-card hosp-clickable-card"
-          style={{ "--kpi-accent": "linear-gradient(135deg,#f87171,#dc2626)" } as React.CSSProperties}
-          onClick={openEmergencySalesDrilldown}
-          title="Click to view Emergency medication issues"
-        >
-          <div className="hosp-kpi-icon" style={{ background: "linear-gradient(135deg,#f87171,#dc2626)" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-            </svg>
-          </div>
-          <div className="hosp-kpi-body">
-            <p className="hosp-kpi-label">Emergency Sales</p>
-            <h3 className="hosp-kpi-value" style={{ color: "#991b1b" }}>₹{(summary?.emergency_sales_today ?? 0).toLocaleString("en-IN")}</h3>
-            <span className="hosp-kpi-sub">{summary?.emergency_count ?? 0} emergency issues</span>
-          </div>
-        </button>
+          <button
+            type="button"
+            className="pharm-ov-kpi-card"
+            onClick={openEmergencySalesDrilldown}
+            title="Click to view Emergency medication issues"
+          >
+            <div className="pharm-ov-kpi-icon pharm-ov-kpi-icon--error">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+              </svg>
+            </div>
+            <p className="pharm-ov-kpi-label">Emergency Sales</p>
+            <h3 className="pharm-ov-kpi-val">₹{(summary?.emergency_sales_today ?? 0).toLocaleString("en-IN")}</h3>
+            <span className="pharm-ov-kpi-sub">{summary?.emergency_count ?? 0} emergency issues</span>
+          </button>
 
-        <button
-          type="button"
-          className="hosp-kpi-card hosp-clickable-card"
-          style={{ "--kpi-accent": "linear-gradient(135deg,#f59e0b,#d97706)" } as React.CSSProperties}
-          onClick={openStockDrilldown}
-          title="Click to view stock valuation breakdown"
-        >
-          <div className="hosp-kpi-icon" style={{ background: "linear-gradient(135deg,#f59e0b,#d97706)" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-            </svg>
-          </div>
-          <div className="hosp-kpi-body">
-            <p className="hosp-kpi-label">Stock Value</p>
-            <h3 className="hosp-kpi-value">₹{totalValuation.toLocaleString("en-IN")}</h3>
-            <span className="hosp-kpi-sub">{totalUnits.toLocaleString("en-IN")} units available</span>
-          </div>
-        </button>
+          <button
+            type="button"
+            className="pharm-ov-kpi-card"
+            onClick={openStockDrilldown}
+            title="Click to view stock valuation breakdown"
+          >
+            <div className="pharm-ov-kpi-icon pharm-ov-kpi-icon--primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              </svg>
+            </div>
+            <p className="pharm-ov-kpi-label">Stock Value</p>
+            <h3 className="pharm-ov-kpi-val">₹{totalValuation.toLocaleString("en-IN")}</h3>
+            <span className="pharm-ov-kpi-sub">{totalUnits.toLocaleString("en-IN")} units available</span>
+          </button>
 
-        <button
-          type="button"
-          className="hosp-kpi-card hosp-clickable-card"
-          style={{ "--kpi-accent": "linear-gradient(135deg,#fb923c,#ea580c)" } as React.CSSProperties}
-          onClick={() => onNavigate("pharmacy-inventory-stock")}
-        >
-          <div className="hosp-kpi-icon" style={{ background: "linear-gradient(135deg,#fb923c,#ea580c)" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-              <line x1="12" y1="9" x2="12" y2="13" />
-              <line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
-          </div>
-          <div className="hosp-kpi-body">
-            <p className="hosp-kpi-label">Low Stock</p>
-            <h3 className="hosp-kpi-value" style={{ color: (summary?.low_stock_count || 0) > 0 ? "#ea580c" : undefined }}>{summary?.low_stock_count ?? 0}</h3>
-            <span className="hosp-kpi-sub">{summary?.out_of_stock_count ?? 0} completely out</span>
-          </div>
-        </button>
+          <button
+            type="button"
+            className="pharm-ov-kpi-card"
+            onClick={() => onNavigate("pharmacy-inventory-stock")}
+          >
+            <div className="pharm-ov-kpi-icon pharm-ov-kpi-icon--warning">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+            </div>
+            <p className="pharm-ov-kpi-label">Low Stock</p>
+            <h3 className="pharm-ov-kpi-val">{summary?.low_stock_count ?? 0}</h3>
+            <span className="pharm-ov-kpi-sub">{summary?.out_of_stock_count ?? 0} completely out</span>
+          </button>
 
-        <button
-          type="button"
-          className="hosp-kpi-card hosp-clickable-card"
-          style={{ "--kpi-accent": "linear-gradient(135deg,#ef4444,#b91c1c)" } as React.CSSProperties}
-          onClick={() => onNavigate("pharmacy-inventory-stock")}
-        >
-          <div className="hosp-kpi-icon" style={{ background: "linear-gradient(135deg,#ef4444,#b91c1c)" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
-          </div>
-          <div className="hosp-kpi-body">
-            <p className="hosp-kpi-label">Near Expiry</p>
-            <h3 className="hosp-kpi-value" style={{ color: (summary?.expiring_1m || 0) > 0 ? "#dc2626" : undefined }}>
+          <button
+            type="button"
+            className="pharm-ov-kpi-card"
+            onClick={() => onNavigate("pharmacy-inventory-stock")}
+          >
+            <div className="pharm-ov-kpi-icon pharm-ov-kpi-icon--error">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+            </div>
+            <p className="pharm-ov-kpi-label">Near Expiry</p>
+            <h3 className="pharm-ov-kpi-val">
               {(summary?.expiring_1m || 0) + (summary?.expiring_1_3m || 0)}
             </h3>
-            <span className="hosp-kpi-sub">{summary?.expired_count ?? 0} expired stock items</span>
-          </div>
-        </button>
+            <span className="pharm-ov-kpi-sub">{summary?.expired_count ?? 0} expired stock items</span>
+          </button>
+
+          <button
+            type="button"
+            className="pharm-ov-kpi-card"
+            onClick={() => setRefundsModalOpen(true)}
+            title="Click to view patients who returned medicine"
+          >
+            <div className="pharm-ov-kpi-icon pharm-ov-kpi-icon--secondary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="1 4 1 10 7 10" />
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+              </svg>
+            </div>
+            <p className="pharm-ov-kpi-label">Refunded Amount</p>
+            <h3 className="pharm-ov-kpi-val">
+              ₹{(summary?.returns_summary?.today_refund ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+            </h3>
+            <span className="pharm-ov-kpi-sub">{summary?.returns_summary?.today_count ?? 0} return(s) today</span>
+          </button>
+        </section>
       </div>
 
       {/* ========================================================================= */}
@@ -1725,7 +1597,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
       </div>
 
       {/* PATIENT MEDICINE RETURNS */}
-      <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "16px 20px", marginBottom: "1.25rem", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+      <div id="pharmacy-returns-section" style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "16px 20px", marginBottom: "1.25rem", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
           <div>
             <h2 style={{ fontSize: "14px", fontWeight: 700, margin: 0, color: "#0f172a" }}>Patient Medicine Returns</h2>
@@ -2465,6 +2337,104 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
               }}
             >
               View Full Audit Report
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {refundsModalOpen && (
+        <Modal
+          open={refundsModalOpen}
+          onClose={() => setRefundsModalOpen(false)}
+          title="Medicine Returns & Refunded Patients"
+          description="Patients who returned medicines and received pharmacy refunds"
+          className="hosp-revenue-pop-modal"
+        >
+          <div className="hosp-revenue-pop-summary">
+            <div>
+              <span>REFUNDED TODAY</span>
+              <strong style={{ color: "#b45309" }}>
+                ₹{(summary?.returns_summary?.today_refund ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+              </strong>
+            </div>
+            <div>
+              <span>RETURNS TODAY</span>
+              <strong>{summary?.returns_summary?.today_count ?? 0}</strong>
+            </div>
+            <div>
+              <span>UNITS RETURNED</span>
+              <strong>{summary?.returns_summary?.today_units ?? 0}</strong>
+            </div>
+          </div>
+
+          <div style={{ overflowX: "auto", maxHeight: "52vh", border: "1px solid #e2e8f0", borderRadius: "8px", marginTop: "10px" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12.5px" }}>
+              <thead>
+                <tr style={{ background: "#f8fafc", borderBottom: "1.5px solid #e2e8f0", color: "#475569", textAlign: "left" }}>
+                  <th style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>UHID</th>
+                  <th style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>Patient Name</th>
+                  <th style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>Credit Note</th>
+                  <th style={{ padding: "8px 10px" }}>Medicine</th>
+                  <th style={{ padding: "8px 10px", textAlign: "right" }}>Qty</th>
+                  <th style={{ padding: "8px 10px", textAlign: "right", whiteSpace: "nowrap" }}>Refund</th>
+                  <th style={{ padding: "8px 10px" }}>Reason</th>
+                  <th style={{ padding: "8px 10px" }}>Date / Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(summary?.returns_summary?.recent || []).length === 0 ? (
+                  <tr>
+                    <td colSpan={8} style={{ padding: "20px", textAlign: "center", color: "#94a3b8" }}>
+                      No patient medicine returns recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  (summary?.returns_summary?.recent || []).map((r) => (
+                    <tr key={r.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                      <td style={{ padding: "8px 10px", fontFamily: "monospace", fontWeight: 700, color: "#1B3B5A", whiteSpace: "nowrap" }}>
+                        {r.uhid || "—"}
+                      </td>
+                      <td style={{ padding: "8px 10px", fontWeight: 700, color: "#0f172a" }}>
+                        {r.patient_name || "Walk-in"}
+                      </td>
+                      <td style={{ padding: "8px 10px", fontWeight: 600, color: "#334155", whiteSpace: "nowrap" }}>
+                        {r.credit_note_no}
+                      </td>
+                      <td style={{ padding: "8px 10px", color: "#334155" }}>
+                        {r.medicine_name}
+                      </td>
+                      <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600 }}>
+                        {r.quantity}
+                      </td>
+                      <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 700, color: "#b45309", whiteSpace: "nowrap" }}>
+                        ₹{r.refund_amount.toFixed(2)}
+                      </td>
+                      <td style={{ padding: "8px 10px", color: "#64748b" }}>
+                        {r.reason || "—"}
+                      </td>
+                      <td style={{ padding: "8px 10px", color: "#64748b", whiteSpace: "nowrap" }}>
+                        {r.date_time}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="hosp-revenue-pop-actions">
+            <Button variant="ghost" onClick={() => setRefundsModalOpen(false)}>
+              Close
+            </Button>
+            <Button
+              variant="primary"
+              style={{ background: "#00828a", borderColor: "#00828a" }}
+              onClick={() => {
+                setRefundsModalOpen(false);
+                document.getElementById("pharmacy-returns-section")?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              View Full Returns Ledger
             </Button>
           </div>
         </Modal>

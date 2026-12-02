@@ -97,7 +97,8 @@ export default function PharmacyInsuranceClaims({ setNotice }: Props) {
 
   const openAction = (a: Action) => {
     setAction(a);
-    setAmount(a.kind === "close" ? "" : String(Number(a.claim.due_amount || 0).toFixed(2)));
+    const due = Number(a.claim.due_amount || 0);
+    setAmount(a.kind === "close" || due <= 0 ? "" : String(due.toFixed(2)));
     setReference("");
     setReason("");
     setMode(a.kind === "collect" ? "cash" : "bank_transfer");
@@ -298,7 +299,7 @@ export default function PharmacyInsuranceClaims({ setNotice }: Props) {
               <>
                 <div>
                   <Label>Amount <span style={{ color: "#ef4444" }}>*</span></Label>
-                  <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                  <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter amount" />
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                   <div>
