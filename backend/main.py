@@ -63,7 +63,10 @@ def on_startup():
     """Seed the baseline accounts on first run (schema itself comes from the
     restored Postgres dump / SQLAlchemy models, not created here)."""
     import schema_setup
+    import seed_lab_catalogue
+    from database import engine
     schema_setup.ensure_schema()
+    seed_lab_catalogue.ensure_seeded(engine)
     with db_session() as db:
         security.create_default_users(db)
 

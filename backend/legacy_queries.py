@@ -11418,6 +11418,14 @@ def create_diag_service(db, data, username=None):
 def list_diag_services(db, service_type=None, department=None, active_only=None, search=None):
     with get_connection(db) as conn:
         cursor = conn.cursor()
+        cursor.execute("SELECT 1 FROM diag_services WHERE created_by LIKE 'seed:%' LIMIT 1")
+        has_seeded = cursor.fetchone() is not None
+        cursor.execute("SELECT 1 FROM diag_service_parameters LIMIT 1")
+        has_params = cursor.fetchone() is not None
+        if not has_seeded or not has_params:
+            import seed_lab_catalogue
+            from database import engine
+            seed_lab_catalogue.ensure_seeded(engine)
         clauses = []
         params = []
         if service_type:

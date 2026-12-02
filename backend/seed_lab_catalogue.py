@@ -746,8 +746,8 @@ def sql_lit(v):
     return "'" + str(v).replace("'", "''") + "'"
 
 
-def emit_sql():
-    L = ["BEGIN;"]
+def emit_sql(wrap_transaction=True):
+    L = ["BEGIN;"] if wrap_transaction else []
     for r in parse_rows():
         code = f"{CODE_PREFIX}{r['sno']:04d}"
         stype = service_type(r["dept"], r["name"])
@@ -781,8 +781,52 @@ FROM diag_services s,
  ) AS v(ord, name, data_type, unit, method, ref_low, ref_high, ref_text, critical_low, critical_high, comments)
 WHERE {match} AND s.service_type = 'LAB'
   AND NOT EXISTS (SELECT 1 FROM diag_service_parameters x WHERE x.service_id = s.id);""")
-    L.append("COMMIT;")
+
+    # Baseline imaging service not present in the Swecha rate card
+    L.append("""
+-- Baseline imaging service: Chest X-Ray – PA View
+INSERT INTO diag_services (code, name, service_type, department, rate, active, turnaround_time, turnaround_hours, report_template, created_by)
+SELECT 'IMG-CXR-001', 'Chest X-Ray – PA View', 'IMAGING', 'Radiology', 400.0, true, '2 hours', 2.0, 'generic', 'seed:baseline-imaging'
+WHERE NOT EXISTS (SELECT 1 FROM diag_services WHERE code = 'IMG-CXR-001' OR lower(trim(name)) = lower(trim('Chest X-Ray – PA View')));
+INSERT INTO diag_service_pricing_history (service_id, rate, payer_type, changed_by)
+SELECT s.id, s.rate, 'standard', 'seed:baseline-imaging' FROM diag_services s
+WHERE s.code = 'IMG-CXR-001' AND NOT EXISTS (SELECT 1 FROM diag_service_pricing_history h WHERE h.service_id = s.id);""")
+
+    if wrap_transaction:
+        L.append("COMMIT;")
     return "\n".join(L)
+
+
+SEED_LOCK_ID = 7482915002
+
+
+def ensure_seeded(engine=None):
+    """Idempotently seed all hardcoded test catalogue services and parameters."""
+    if engine is None:
+        from database import engine as default_engine
+        engine = default_engine
+    from sqlalchemy import text
+    import logging
+
+    log = logging.getLogger(__name__)
+    sql = emit_sql(wrap_transaction=False)
+    with engine.connect() as lock_conn:
+        lock_conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": SEED_LOCK_ID})
+        try:
+            raw = engine.raw_connection()
+            try:
+                cur = raw.cursor()
+                cur.execute(sql)
+                raw.commit()
+                log.info("[seed] lab test catalogue and parameters verified/seeded")
+            except Exception:
+                raw.rollback()
+                raise
+            finally:
+                raw.close()
+        finally:
+            lock_conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": SEED_LOCK_ID})
+            lock_conn.commit()
 
 
 def report():

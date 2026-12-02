@@ -253,14 +253,14 @@ const PDF_HEADER_SPACING = "20px";
 const PDF_IMAGE_PADDING = "20px";
 
 const MM = 72 / 25.4;
-const PDF_FOOTER_HEIGHT_PT = 22 * MM;
+const PDF_FOOTER_HEIGHT_PT = 32 * MM;
 
 /** Same footer as the backend PDFs (export_utils.py): rule - logo - rule,
  * "Thank you for choosing HospAI." and "Page X of Y", at the bottom of every page. */
 function drawPdfFooter(pdf: jsPDF): void {
   const total = pdf.getNumberOfPages();
   const pageHeightMm = pdf.internal.pageSize.getHeight() / MM;
-  const lineY = (pageHeightMm - 16.8) * MM;
+  const lineY = (pageHeightMm - 27.0) * MM;
   for (let page = 1; page <= total; page += 1) {
     pdf.setPage(page);
     pdf.setDrawColor(0, 0, 0);
@@ -282,8 +282,8 @@ function drawPdfFooter(pdf: jsPDF): void {
     pdf.setFont("helvetica", "italic");
     pdf.setFontSize(7.5);
     pdf.setTextColor(0, 0, 0);
-    // Baseline matches the backend footer text (cell top 283.2mm, 5mm tall).
-    const textY = (pageHeightMm - 10.4) * MM;
+    // Baseline matches the backend footer text (cell top 274.2mm, 5mm tall).
+    const textY = (pageHeightMm - 20.6) * MM;
     const footerLines = pdf.splitTextToSize(brand?.footer_text || brandThanks(), 125 * MM) as string[];
     pdf.text(footerLines[0] || "", 15 * MM, textY);
     pdf.text(`Page ${page} of ${total}`, 195 * MM, textY, { align: "right" });

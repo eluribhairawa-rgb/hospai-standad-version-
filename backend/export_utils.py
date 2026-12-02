@@ -155,10 +155,11 @@ def draw_pdf_brand_footer(pdf):
     the current page, honouring a custom footer image/text from Branding & Templates.
     Call from FPDF.footer(); needs pdf.alias_nb_pages()."""
     b = _brand()
+    rule_y = pdf.h - 27.0
     pdf.set_draw_color(0, 0, 0)
     pdf.set_line_width(0.45)
-    pdf.line(15, 280.2, 99.0, 280.2)
-    pdf.line(111.0, 280.2, 195.0, 280.2)
+    pdf.line(15, rule_y, 99.0, rule_y)
+    pdf.line(111.0, rule_y, 195.0, rule_y)
 
     logo_path = (b.get("footer_file") if b else None) or (b.get("logo_file") if b else None) or _footer_logo_path()
     if logo_path:
@@ -179,10 +180,10 @@ def draw_pdf_brand_footer(pdf):
                 except Exception:
                     src_w, src_h = 10, 8  # e.g. SVG: fill the centre slot
             fw, fh = branding.fit_mm(src_w, src_h, 10.0, 8.0, True)
-            pdf.image(logo_path, x=105.0 - fw / 2, y=280.2 - fh / 2, w=fw, h=fh)
+            pdf.image(logo_path, x=105.0 - fw / 2, y=rule_y - fh / 2, w=fw, h=fh)
         except Exception:
             pass
-    text_y = -13.8
+    text_y = -22.8
     custom_text = _latin(b["footer_text"]) if b and b.get("footer_text") else ""
     default_text = f"Thank you for choosing {brand_title().rstrip('. ')}."
     pdf.set_y(text_y)
@@ -277,7 +278,7 @@ def _generate_pdf(patient_name, doc_type, ocr_text, date_str=None) -> bytes:
         return text.encode("latin-1", errors="replace").decode("latin-1")
 
     def _ensure_space(height: float):
-        if pdf.get_y() + height > 276:
+        if pdf.get_y() + height > 264:
             pdf.add_page()
             _draw_document_header()
 
@@ -375,7 +376,7 @@ def _generate_pdf(patient_name, doc_type, ocr_text, date_str=None) -> bytes:
     document_title = _title_for_doc(doc_type)
     pdf.set_left_margin(left_margin)
     pdf.set_right_margin(right_margin)
-    pdf.set_auto_page_break(auto=True, margin=20)
+    pdf.set_auto_page_break(auto=True, margin=32)
     pdf.alias_nb_pages()
     pdf.add_page()
 
@@ -507,7 +508,7 @@ def _generate_standard_report_pdf(payload: dict) -> bytes:
     right_margin = 15
     pdf.set_left_margin(left_margin)
     pdf.set_right_margin(right_margin)
-    pdf.set_auto_page_break(auto=True, margin=20)
+    pdf.set_auto_page_break(auto=True, margin=32)
     pdf.alias_nb_pages()
     pdf.add_page()
 
@@ -515,7 +516,7 @@ def _generate_standard_report_pdf(payload: dict) -> bytes:
     effective_width = page_width - left_margin - right_margin
 
     def _ensure_space(height: float):
-        if pdf.get_y() + height > 276:
+        if pdf.get_y() + height > 264:
             pdf.add_page()
             pdf.set_y(15)
 
