@@ -846,27 +846,27 @@ function ExecutiveDashboard({
         <div>
           <p className="hosp-dashboard-page-title">{dashboardHeadline}</p>
           <p className="hosp-dashboard-page-subtitle">Here's how HospAI is doing on {currentDateLabel}.</p>
-        </div>
-        <div className="hosp-dashboard-top-actions">
-          <DateCalendarPicker value={dashboardDate} onChange={setDashboardDate} />
           {onRefreshDashboard && (
             <button
               type="button"
-              className="hosp-dashboard-icon-btn"
+              className="hosp-live-telemetry-pill"
               onClick={() => void handleManualRefresh()}
               disabled={refreshing}
               title="Refresh dashboard data"
             >
-              <span className="hosp-dashboard-action-icon">{refreshing ? "⏳" : "🔄"}</span>
-              <span>
+              <span className={`hosp-live-dot ${refreshing ? "is-refreshing" : ""}`} aria-hidden="true" />
+              <span className="hosp-live-telemetry-text">
                 {refreshing
                   ? "Refreshing..."
                   : lastRefreshedAt
                   ? `Last Refresh: ${lastRefreshedAt.toLocaleString("en-IN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
-                  : "Refresh"}
+                  : "Live Telemetry: Click to Refresh"}
               </span>
             </button>
           )}
+        </div>
+        <div className="hosp-dashboard-top-actions">
+          <DateCalendarPicker value={dashboardDate} onChange={setDashboardDate} />
           <button type="button" className="hosp-dashboard-icon-btn" onClick={() => void handlePrintDashboardPdf()} disabled={exportStatus !== ""}>
             <span className="hosp-dashboard-action-icon">🖨️</span>
             <span>{exportStatus === "print" ? "Preparing..." : "Print"}</span>
@@ -878,7 +878,7 @@ function ExecutiveDashboard({
               return { blob, filename, title: "HospAI Executive Dashboard", text: "HospAI executive dashboard export" };
             }}
             renderTrigger={(onClick, loading) => (
-              <button type="button" className="hosp-dashboard-icon-btn" onClick={onClick} disabled={loading || exportStatus !== ""}>
+              <button type="button" className="hosp-dashboard-icon-btn hosp-download-pdf-btn" onClick={onClick} disabled={loading || exportStatus !== ""}>
                 <span className="hosp-dashboard-action-icon">📥</span>
                 <span>{loading ? "Preparing..." : "Download PDF ▼"}</span>
               </button>
@@ -935,6 +935,25 @@ function ExecutiveDashboard({
           }
         />
         <KpiCard
+          icon={<svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 4v16" /><path d="M2 8h18a2 2 0 0 1 2 2v10" /><path d="M2 17h20" /><path d="M6 8v9" /></svg>}
+          label="Bed Occupancy"
+          value={`${bedOccupied} / ${bedCapacity} Beds`}
+          sub={`${bedOccupancyRate}% Occupied (${bedAvailable} Free)`}
+          iconBg="linear-gradient(135deg,#1E4E79,#1B3B5A)"
+          onClick={() => setBedOccupancyModalOpen(true)}
+          extra={
+            <div className="hosp-bed-progress-wrap">
+              <div className="hosp-bed-progress-track" role="progressbar" aria-valuenow={Number(bedOccupancyRate) || 0} aria-valuemin={0} aria-valuemax={100}>
+                <div className="hosp-bed-progress-fill" style={{ width: `${Math.min(100, Math.max(0, Number(bedOccupancyRate) || 0))}%` }} />
+              </div>
+              <div className="hosp-bed-badges">
+                <span className="hosp-bed-badge-warn">{bedOccupancyRate}% Occupied</span>
+                <span className="hosp-bed-badge-ok">{bedAvailable} Free</span>
+              </div>
+            </div>
+          }
+        />
+        <KpiCard
           icon={<svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>}
           label={selectedDateRevenueLabel}
           value={selectedDateRevenueValue}
@@ -970,20 +989,13 @@ function ExecutiveDashboard({
           iconBg="linear-gradient(135deg,#3b82f6,#2563eb)"
           onClick={() => setRevenuePopup("lab")}
         />
-        <KpiCard
-          icon={<svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 4v16" /><path d="M2 8h18a2 2 0 0 1 2 2v10" /><path d="M2 17h20" /><path d="M6 8v9" /></svg>}
-          label="Bed Occupancy"
-          value={`${bedOccupied} / ${bedCapacity} Beds`}
-          sub={`${bedOccupancyRate}% Occupied (${bedAvailable} Free)`}
-          iconBg="linear-gradient(135deg,#8b5cf6,#6d28d9)"
-          onClick={() => setBedOccupancyModalOpen(true)}
-        />
       </div>
 
       {/* Row 2: Quick Actions */}
       <Card className="panel hosp-section-card">
-        <CardHeader>
+        <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
           <CardTitle>Quick Actions</CardTitle>
+          <span className="hosp-quick-subtitle">Direct access to OP, pharmacy, and billing workflows</span>
         </CardHeader>
         <CardContent>
           <div className="hosp-quick-actions">
@@ -1525,22 +1537,22 @@ function ExecutiveDashboard({
         description={`Live hospital bed allocations • ${bedOccupied} of ${bedCapacity} beds occupied (${bedOccupancyRate}%)`}
         className="hosp-revenue-pop-modal"
       >
-        <div className="hosp-revenue-pop-kpi" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "10px", marginBottom: "14px" }}>
-          <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-            <span style={{ fontSize: "11px", color: "#64748b", display: "block" }}>Total Capacity</span>
-            <strong style={{ fontSize: "18px", color: "#1e293b" }}>{bedCapacity}</strong>
+        <div className="hosp-revenue-pop-kpi">
+          <div className="hosp-bed-kpi-box">
+            <span>Total Capacity</span>
+            <strong>{bedCapacity}</strong>
           </div>
-          <div style={{ background: "#eff6ff", padding: "10px", borderRadius: "8px", border: "1px solid #bfdbfe" }}>
-            <span style={{ fontSize: "11px", color: "#1d4ed8", display: "block" }}>Occupied Beds</span>
-            <strong style={{ fontSize: "18px", color: "#1e40af" }}>{bedOccupied}</strong>
+          <div className="hosp-bed-kpi-box hosp-bed-kpi-navy">
+            <span>Occupied Beds</span>
+            <strong>{bedOccupied}</strong>
           </div>
-          <div style={{ background: "#f0fdf4", padding: "10px", borderRadius: "8px", border: "1px solid #bbf7d0" }}>
-            <span style={{ fontSize: "11px", color: "#15803d", display: "block" }}>Available / Free</span>
-            <strong style={{ fontSize: "18px", color: "#166534" }}>{bedAvailable}</strong>
+          <div className="hosp-bed-kpi-box hosp-bed-kpi-ok">
+            <span>Available / Free</span>
+            <strong>{bedAvailable}</strong>
           </div>
-          <div style={{ background: "#faf5ff", padding: "10px", borderRadius: "8px", border: "1px solid #e9d5ff" }}>
-            <span style={{ fontSize: "11px", color: "#7e22ce", display: "block" }}>Occupancy Rate</span>
-            <strong style={{ fontSize: "18px", color: "#6b21a8" }}>{bedOccupancyRate}%</strong>
+          <div className="hosp-bed-kpi-box hosp-bed-kpi-warn">
+            <span>Occupancy Rate</span>
+            <strong>{bedOccupancyRate}%</strong>
           </div>
         </div>
 

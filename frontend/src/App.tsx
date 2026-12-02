@@ -1544,7 +1544,7 @@ function App() {
                   >
                     <span className="sidebar-nav-heading">
                       <span className="sidebar-nav-title">{group.label}</span>
-                      <span className="sidebar-nav-count">{group.items.length}</span>
+                      <span className={group.key === "emergency" ? "sidebar-nav-count sidebar-nav-count-error" : "sidebar-nav-count"}>{group.items.length}</span>
                     </span>
                     <span className={collapsedSidebarGroups[group.key] ? "sidebar-nav-chevron collapsed" : "sidebar-nav-chevron"} aria-hidden="true">
                       <span className="sidebar-nav-chevron-chip">▾</span>
@@ -1613,7 +1613,7 @@ function App() {
           <span className="mobile-top-bar-title">HospAI</span>
         </div>
         <Container size="full">
-        {page !== "dashboard" && !page.startsWith("pharmacy-") && !isBillingRoute && page !== "doctor-prescription" && page !== "op-queue-management" && page !== "add" && page !== "pre-booking" && page !== "ip-admission" && page !== "patient-journey" && page !== "discharge-summary" && page !== "patient-reach-ai" && !page.startsWith("reach-") && page !== "bed-management" && page !== "inpatient-patients" && (
+        {!["dashboard", "analytics", "patients", "doctors-history", "diag-overview", "doctor-prescription", "op-queue-management", "add", "pre-booking", "ip-admission", "patient-journey", "discharge-summary", "patient-reach-ai", "bed-management", "inpatient-patients"].includes(page) && !page.startsWith("pharmacy-") && !isBillingRoute && !page.startsWith("reach-") && (
           <header className="topbar module-unified-topbar">
             <div className="module-topbar-breadcrumb-row">
               <div className="module-topbar-breadcrumb">

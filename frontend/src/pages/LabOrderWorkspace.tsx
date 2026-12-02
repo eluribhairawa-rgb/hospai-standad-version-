@@ -3,7 +3,7 @@
 // Order summary (bill, discount, remarks, Save Draft / Generate Invoice) are shared.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import { FiClock, FiTrash2 } from "react-icons/fi";
+import { FiActivity, FiClock, FiFileText, FiSearch, FiTrash2, FiUser } from "react-icons/fi";
 import { Button, Input, Label, Modal, Select, Textarea } from "../components/ui";
 import PatientSearchPicker from "../components/PatientSearchPicker";
 import PartnerLabManager from "../components/lab/PartnerLabManager";
@@ -347,7 +347,10 @@ export default function LabOrderWorkspace({ serviceType, setNotice, onOrderSaved
         {/* ---------------------------------------------------------- patient --- */}
         <section className="diag-card">
           <div className="lab-ob-card-head">
-            <h3>Patient Details</h3>
+            <div className="lab-ob-card-title">
+              <FiUser className="lab-ob-card-icon" aria-hidden="true" />
+              <h3>Patient Details</h3>
+            </div>
             {mode === "registered" && (
               <Button size="sm" variant="secondary" disabled={!patient} onClick={() => patient && onViewHistory(patient.patient_id)}>
                 <FiClock style={{ marginRight: 6 }} />View History
@@ -439,15 +442,24 @@ export default function LabOrderWorkspace({ serviceType, setNotice, onOrderSaved
 
         {/* --------------------------------------------------------- services --- */}
         <section className="diag-card">
-          <div className="lab-ob-card-head"><h3>Select Services</h3>
-            {serviceType === "IN_HOUSE" && patient && (
-              <Button type="button" variant="secondary" size="sm" disabled={!rxTests} onClick={() => loadEPrescription(false)}
-                title={rxTests ? "Add the tests advised in the doctor's e-prescription" : "No investigations advised in the e-prescription"}>
-                Load e-Prescription
-              </Button>
-            )}
+          <div className="lab-ob-card-head lab-ob-services-head">
+            <div className="lab-ob-card-title">
+              <FiActivity className="lab-ob-card-icon" aria-hidden="true" />
+              <h3>Select Services</h3>
+            </div>
+            <div className="lab-ob-services-tools">
+              {serviceType === "IN_HOUSE" && patient && (
+                <Button type="button" variant="secondary" size="sm" disabled={!rxTests} onClick={() => loadEPrescription(false)}
+                  title={rxTests ? "Add the tests advised in the doctor's e-prescription" : "No investigations advised in the e-prescription"}>
+                  Load e-Prescription
+                </Button>
+              )}
+              <div className="lab-ob-service-search">
+                <FiSearch className="lab-ob-service-search-icon" aria-hidden="true" />
+                <Input placeholder="Search test name or code" value={search} onChange={(e) => setSearch(e.target.value)} />
+              </div>
+            </div>
           </div>
-          <Input placeholder="Search test name or code" value={search} onChange={(e) => setSearch(e.target.value)} />
           <div className="lab-ob-tabs">
             {SERVICE_TABS.map((t) => {
               const disabled = labOnly && t.key !== "LAB";
@@ -488,7 +500,10 @@ export default function LabOrderWorkspace({ serviceType, setNotice, onOrderSaved
       {/* ----------------------------------------------------------- summary --- */}
       <aside className="diag-card lab-ob-summary">
         <div className="lab-ob-card-head">
-          <h3>Order summary</h3>
+          <div className="lab-ob-card-title">
+            <FiFileText className="lab-ob-card-icon" aria-hidden="true" />
+            <h3>Order summary</h3>
+          </div>
           <span className={`diag-badge ${SERVICE_TYPE_BADGE[serviceType]}`}>{SERVICE_TYPE_LABELS[serviceType]}</span>
         </div>
         <table className="diag-data-table lab-ob-summary-table">

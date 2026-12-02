@@ -56,15 +56,14 @@ function BrandEmblem({ size, isSidebar, isPrint }: { size: number, isSidebar: bo
   // For light backgrounds, if the image has a white background, multiply works well.
   let mixBlendMode = "normal";
   
-  if (!isSidebar && !isPrint) {
-    // If we are on a white/light screen and the logo has a white background, multiply removes the white.
-    // If the logo already has a transparent background, multiply is harmless on white.
+  if (!isPrint) {
+    // Sidebar now renders on a white rounded card, matching screen/light backgrounds.
     mixBlendMode = "multiply";
   }
 
   return (
     <img
-      src={isPrint ? PRINT_BRAND_HEADER_DATA_URI : isSidebar ? HOSPITAL_BRAND_CONFIG.sidebarLogoSrc : HOSPITAL_BRAND_CONFIG.emblemSrc}
+      src={(isPrint || isSidebar) ? PRINT_BRAND_HEADER_DATA_URI : HOSPITAL_BRAND_CONFIG.emblemSrc}
       alt="HospAI emblem"
       style={{ 
         width: isSidebar ? 160 : size * 2.5,

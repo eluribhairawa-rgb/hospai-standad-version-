@@ -40,7 +40,9 @@ export default function LabDiagnosticsSalesPage({ setNotice, onNavigate }: Props
         {TYPES.map(({ key, label, hint, icon: Icon }) => (
           <button key={key} type="button" role="tab" aria-selected={type === key} className={`lab-ob-type ${type === key ? "active" : ""}`}
             onClick={() => { setType(key); setHomeView("book"); }}>
-            <Icon className="lab-ob-type-icon" aria-hidden />
+            <span className="lab-ob-type-icon-wrap" aria-hidden="true">
+              <Icon className="lab-ob-type-icon" />
+            </span>
             <span><strong>{label}</strong><small>{hint}</small></span>
           </button>
         ))}

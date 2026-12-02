@@ -31,12 +31,16 @@ export function KpiCard({
       style={{ "--kpi-accent": iconBg } as React.CSSProperties}
       onClick={onClick}
     >
-      <div className="hosp-kpi-icon" style={{ background: iconBg }}>
-        {icon}
+      <div className="hosp-kpi-header">
+        <div className="hosp-kpi-title-group">
+          <p className="hosp-kpi-label">{label}</p>
+          <h3 className="hosp-kpi-value">{value}</h3>
+        </div>
+        <div className="hosp-kpi-icon">
+          {icon}
+        </div>
       </div>
-      <div className="hosp-kpi-body">
-        <p className="hosp-kpi-label">{label}</p>
-        <h3 className="hosp-kpi-value">{value}</h3>
+      <div className="hosp-kpi-footer">
         {sub && <span className="hosp-kpi-sub">{sub}</span>}
         {trend && (
           <span className={`hosp-kpi-trend ${trend.up ? "up" : "down"}`}>
