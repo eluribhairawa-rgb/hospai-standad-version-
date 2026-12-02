@@ -135,7 +135,6 @@ function buildAnalysisReportHtml(data: AnalysisReportData): string {
   `;
 }
 
-const kpiCardStyle: CSSProperties = { background: "#ffffff", padding: "18px 20px", borderRadius: "12px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.03)" };
 const kpiLabelStyle: CSSProperties = { fontSize: "12px", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" };
 const kpiBadgeStyle = (bg: string, color: string): CSSProperties => ({ background: bg, color, fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "12px" });
 const kpiValueStyle: CSSProperties = { fontSize: "24px", fontWeight: 800, color: "#0f172a", marginTop: "6px" };
@@ -155,7 +154,7 @@ type KpiTileProps = {
 function KpiTile({ label, badgeText, badgeBg, badgeColor, value, footnote, footnoteColor = "#94a3b8", onClick }: KpiTileProps) {
   return (
     <div
-      style={{ ...kpiCardStyle, cursor: onClick ? "pointer" : undefined }}
+      className={onClick ? "analysis-kpi-tile analysis-kpi-tile--clickable" : "analysis-kpi-tile"}
       onClick={onClick}
       onKeyDown={onClick ? (e) => { if (e.key === "Enter") onClick(); } : undefined}
       role={onClick ? "button" : undefined}

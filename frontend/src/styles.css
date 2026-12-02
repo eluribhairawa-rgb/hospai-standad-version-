@@ -17899,3 +17899,27 @@ label,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.analysis-kpi-tile {
+  background: #ffffff;
+  padding: 18px 20px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 29, 46, 0.05);
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out, border-color 120ms ease-out;
+}
+
+.analysis-kpi-tile--clickable {
+  cursor: pointer;
+}
+
+.analysis-kpi-tile--clickable:hover {
+  transform: translateY(-2px);
+  border-color: #1b3b5a;
+  box-shadow: 0 8px 20px rgba(15, 29, 46, 0.08);
+}
+
+.analysis-kpi-tile--clickable:focus-visible {
+  outline: 2px solid #1b3b5a;
+  outline-offset: 2px;
+}
