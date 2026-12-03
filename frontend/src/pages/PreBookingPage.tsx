@@ -1437,9 +1437,9 @@ export default function PreBookingPage({ setNotice, onNavigate }: Props) {
               </div>
 
               {/* Pre-booked Patients Table */}
-              <div style={{ overflowX: "auto" }}>
+              <div style={{ overflow: "auto", maxHeight: "calc(100vh - 340px)", minHeight: "320px" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "13.5px" }}>
-                  <thead>
+                  <thead style={{ position: "sticky", top: 0, zIndex: 2, background: "#f8fafc" }}>
                     <tr style={{ background: "#f8fafc", borderBottom: "1.5px solid #e2e8f0" }}>
                       <th style={{ padding: "12px 16px", color: "#475569", fontWeight: 700 }}>Patient Name</th>
                       <th style={{ padding: "12px 16px", color: "#475569", fontWeight: 700 }}>Mobile Number</th>
