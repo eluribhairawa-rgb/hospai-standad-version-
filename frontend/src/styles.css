@@ -2786,7 +2786,7 @@ main {
 }
 
 .required-marker {
-  color: #b91c1c;
+  color: #dc2626 !important;
   font-weight: 800;
   display: inline;
   margin-left: 2px;
@@ -2795,9 +2795,9 @@ main {
 
 /* Ensure required marker inside ui labels takes precedence over other color rules */
 .ui-label .required-marker {
-  color: #b91c1c !important;
+  color: #dc2626 !important;
   font-weight: 800;
-  margin-left: 4px;
+  margin-left: 2px;
   display: inline-block;
 }
 

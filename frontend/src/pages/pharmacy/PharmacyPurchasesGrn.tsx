@@ -810,6 +810,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
               </div>
             </div>
             <label
+              className="ui-button primary"
               style={{
                 padding: "0.5rem 1rem",
                 borderRadius: "6px",
@@ -821,7 +822,9 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                 whiteSpace: "nowrap",
               }}
             >
-              {ocrScanning ? "Reading…" : "⬆ Upload Invoice (CSV / PDF / Image)"}
+              <span style={{ color: "#ffffff" }}>
+                {ocrScanning ? "Reading…" : "⬆ Upload Invoice (CSV / PDF / Image)"}
+              </span>
               <input
                 type="file"
                 accept={GRN_IMPORT_ACCEPT}

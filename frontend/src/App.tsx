@@ -486,37 +486,67 @@ function App() {
   userRef.current = user;
   // Doctor-linked logins only see their own patients (enforced by the API; the UI just locks the doctor pickers).
   const scopedDoctor = getScopedDoctor(user);
-    // Ensure required asterisks are visually prominent across the app
+    // Ensure required asterisks are visually prominent (red) across all modules, tables, tabs, and modals
     useEffect(() => {
-      try {
-        const labels = Array.from(document.querySelectorAll("label"));
-        labels.forEach((label) => {
-          // Skip labels already containing a styled required-marker
-          if (label.querySelector(".required-marker")) return;
+      let rafId: number | null = null;
+      const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "SELECT", "OPTION", "CODE", "PRE", "BUTTON", "A"]);
+      const MANDATORY_END_PATTERN = /\*(\s*:)?\s*$/;
 
-          const text = label.textContent || "";
-          if (!text.includes("*")) return;
-
-          // Ensure label uses the UI label class so CSS selectors apply
-          if (!label.classList.contains("ui-label")) label.classList.add("ui-label");
-
-          // Remove literal '*' characters from any direct text nodes to avoid duplicates
-          Array.from(label.childNodes).forEach((node) => {
-            if (node.nodeType === Node.TEXT_NODE) {
-              node.textContent = (node.textContent || "").replace(/\*/g, "");
+      const styleRequiredAsterisks = () => {
+        try {
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          const textNodes: Text[] = [];
+          let current = walker.nextNode();
+          while (current) {
+            const txt = current.textContent || "";
+            if (txt.includes("*") && txt.length < 120 && MANDATORY_END_PATTERN.test(txt)) {
+              const parent = current.parentElement;
+              if (
+                parent &&
+                !SKIP_TAGS.has(parent.tagName) &&
+                !parent.closest("button, .ui-button, .required-marker, .required-star")
+              ) {
+                textNodes.push(current as Text);
+              }
             }
-          });
+            current = walker.nextNode();
+          }
 
-          // Append standardized required marker
-          const span = document.createElement("span");
-          span.className = "required-marker";
-          span.setAttribute("aria-hidden", "true");
-          span.textContent = "*";
-          label.appendChild(span);
+          textNodes.forEach((node) => {
+            const parent = node.parentElement;
+            if (!parent) return;
+            const raw = node.textContent || "";
+            const match = raw.match(/^(.*?)\*(\s*:?\s*)$/);
+            if (!match) return;
+            const frag = document.createDocumentFragment();
+            if (match[1]) frag.appendChild(document.createTextNode(match[1]));
+            const span = document.createElement("span");
+            span.className = "required-marker";
+            span.setAttribute("aria-hidden", "true");
+            span.textContent = "*";
+            frag.appendChild(span);
+            if (match[2]) frag.appendChild(document.createTextNode(match[2]));
+            parent.replaceChild(frag, node);
+          });
+        } catch {
+          // silent
+        }
+      };
+
+      styleRequiredAsterisks();
+      const observer = new MutationObserver(() => {
+        if (rafId !== null) return;
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          styleRequiredAsterisks();
         });
-      } catch {
-        // silent
-      }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+
+      return () => {
+        observer.disconnect();
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+      };
     }, []);
   const getPageFromUrl = () => {
     if (typeof window === "undefined") return "dashboard";
