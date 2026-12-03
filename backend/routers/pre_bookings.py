@@ -270,9 +270,23 @@ def update_pre_booking(
     if "status" in payload:
         pb.status = str(payload["status"]).strip() or pb.status
 
+    if ("appointment_date" in payload or "doctor_name" in payload) and pb.doctor_name:
+        import legacy_queries as lq
+        sched_date = pb.appointment_date.isoformat() if pb.appointment_date else None
+        scheds = lq.list_doctor_schedules(db, schedule_date=sched_date, doctor_name=pb.doctor_name)
+        if scheds:
+            statuses = [(s["status"] or "available").strip().lower() for s in scheds]
+            if not any(st == "available" for st in statuses):
+                db.rollback()
+                raise HTTPException(status_code=400, detail=f"Doctor '{pb.doctor_name}' is unavailable on the selected date.")
+
     pb.updated_at = datetime.datetime.now()
     db.commit()
     db.refresh(pb)
+
+    log_audit_event(db, user, client_ip(request), "update", "pre_bookings", str(pb.id),
+                    {"appointment_date": pb.appointment_date.isoformat() if pb.appointment_date else None,
+                     "appointment_time": pb.appointment_time})
 
     return {"message": "Pre-booking updated.", "pre_booking": _pre_booking_to_dict(pb)}
 
