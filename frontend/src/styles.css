@@ -12504,9 +12504,9 @@ button.btn-primary:hover {
   border-color: #1E4E79 !important;
 }
 
-.ui-button.secondary,
-button.secondary,
-button.btn-secondary {
+.ui-button.secondary:not(.primary),
+button.secondary:not(.primary),
+button.btn-secondary:not(.primary) {
   background: #ffffff !important;
   color: #102a43 !important;
   border: 1px solid #cbd5e1 !important;
@@ -15597,6 +15597,433 @@ label,
   box-shadow: 0 4px 10px rgba(15, 29, 46, 0.06);
 }
 
+/* Equal 6/6 Financial Tables: Revenue Snapshot & Payment Summary */
+.hosp-row-4col {
+  align-items: stretch !important;
+  gap: 20px !important;
+}
+.hosp-financial-card {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+}
+.hosp-financial-card-header {
+  padding: 18px 20px 14px !important;
+  border-bottom: 1px solid #D5DEE7 !important;
+}
+.hosp-financial-card-header .ui-card-title {
+  font-family: var(--font-heading) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: #181C1C !important;
+}
+.hosp-financial-card .hosp-view-all {
+  color: #1B3B5A !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+.hosp-financial-card .hosp-view-all:hover {
+  text-decoration: underline !important;
+}
+.hosp-financial-card-content {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  padding: 12px 20px 20px !important;
+  gap: 16px !important;
+}
+.hosp-financial-card .hosp-rev-list,
+.hosp-financial-card .hosp-pay-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  margin-bottom: 0 !important;
+}
+.hosp-financial-card .hosp-rev-row {
+  padding: 10px 6px !important;
+  gap: 10px !important;
+  border-bottom: 1px solid #D5DEE7 !important;
+  border-radius: 6px !important;
+}
+.hosp-financial-card .hosp-rev-row:last-child,
+.hosp-financial-card .hosp-pay-row:last-child {
+  border-bottom: none !important;
+}
+.hosp-financial-card .hosp-rev-row:hover,
+.hosp-financial-card .hosp-pay-row:hover {
+  background: #EFF3F7 !important;
+}
+.hosp-financial-card .hosp-rev-icon {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 20px !important;
+  height: 20px !important;
+}
+.hosp-financial-card .hosp-rev-label,
+.hosp-financial-card .hosp-pay-label {
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  color: #181C1C !important;
+}
+.hosp-financial-card .hosp-rev-value,
+.hosp-financial-card .hosp-pay-value {
+  font-family: var(--font-heading) !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: #181C1C !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.hosp-rev-footer {
+  border-top: 1px solid #D5DEE7;
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hosp-financial-card .hosp-rev-total-row {
+  border-top: none !important;
+  padding: 2px 6px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #181C1C !important;
+}
+.hosp-financial-card .hosp-rev-total-row span:last-child {
+  font-family: var(--font-heading) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: #181C1C !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.hosp-financial-card .hosp-rev-due-row {
+  padding: 4px 6px !important;
+  margin-top: 0 !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  color: #434C56 !important;
+}
+.hosp-financial-card .hosp-rev-due-amount {
+  font-family: var(--font-heading) !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: #BA1A1A !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.hosp-financial-card .hosp-pay-pill {
+  background: #FFDAD6 !important;
+  color: #93000A !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  padding: 3px 10px !important;
+}
+.hosp-financial-card button.hosp-rev-due-row:hover .hosp-pay-pill {
+  background: #BA1A1A !important;
+  color: #FFFFFF !important;
+}
+.hosp-financial-card .hosp-pay-row {
+  padding: 12px 6px !important;
+  gap: 12px !important;
+  border-bottom: 1px solid #D5DEE7 !important;
+  border-radius: 6px !important;
+}
+.hosp-pay-icon-box {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #EFF3F7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.hosp-financial-card .hosp-pay-total-row {
+  border-top: 1px solid #D5DEE7 !important;
+  padding: 14px 6px 2px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #181C1C !important;
+}
+.hosp-financial-card .hosp-pay-total-amount {
+  font-family: var(--font-heading) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: #1B3B5A !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* Patients Page Clinical Navy Alignment */
+.patient-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.patient-page .panel {
+  background: #FFFFFF !important;
+  border: 1px solid #D5DEE7 !important;
+  border-radius: 14px !important;
+  padding: 20px !important;
+  box-shadow: 0 1px 3px rgba(15, 29, 46, 0.05) !important;
+}
+.patient-page .patient-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.patient-page .patient-header h3 {
+  font-family: var(--font-heading) !important;
+  font-size: 22px !important;
+  font-weight: 600 !important;
+  color: #181C1C !important;
+  margin: 0 0 4px !important;
+}
+.patient-page .patient-toolbar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+.patient-page .visit-status-toggle {
+  background: #EFF3F7 !important;
+  border: 1px solid #D5DEE7 !important;
+  padding: 3px !important;
+  flex-shrink: 0;
+}
+.patient-page .visit-status-toggle-btn {
+  color: #434C56 !important;
+  font-weight: 600 !important;
+  padding: 6px 14px !important;
+  transition: background-color 120ms ease-out, color 120ms ease-out !important;
+}
+.patient-page .visit-status-toggle-btn.active {
+  background: #1B3B5A !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 1px 2px rgba(15, 29, 46, 0.14) !important;
+}
+.patient-page .patient-list-table {
+  border: 1px solid #D5DEE7 !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+.patient-page .patient-list-table .table-head {
+  background: #E2EBF3 !important;
+  color: #0F1D2E !important;
+  border-bottom: 1px solid #D5DEE7 !important;
+  padding: 11px 14px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+}
+.patient-page .patient-list-table .table-row {
+  padding: 12px 14px !important;
+  border-top: 1px solid #D5DEE7 !important;
+  color: #181C1C !important;
+  background: #FFFFFF !important;
+}
+.patient-page .patient-list-table .table-row > *:first-child {
+  font-family: "Space Mono", monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1B3B5A;
+}
+.patient-page .patient-list-table .table-row > *:nth-child(3),
+.patient-page .patient-list-table .table-row > *:nth-child(5),
+.patient-page .patient-list-table .table-row > *:nth-child(6) {
+  font-variant-numeric: tabular-nums;
+}
+.patient-page .patient-list-table .table-row:hover {
+  background: #EFF3F7 !important;
+}
+.patient-page .patient-list-table .table-row.active {
+  background: #E8F0F8 !important;
+  border-left: 3px solid #1B3B5A !important;
+}
+.patient-page .table-row-expand {
+  background: #EFF3F7 !important;
+  border-top: 1px solid #D5DEE7 !important;
+  padding: 16px !important;
+}
+.patient-page .hosp-patient-view-btn {
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  padding: 5px 14px !important;
+}
+
+/* Expanded PatientDetail (after clicking View) */
+.patient-page .patient-detail-panel {
+  background: #FFFFFF !important;
+  border: 1px solid #D5DEE7 !important;
+  border-radius: 12px !important;
+  padding: 20px !important;
+  box-shadow: 0 2px 8px rgba(15, 29, 46, 0.05) !important;
+}
+.patient-page .patient-detail-panel > h3 {
+  font-family: var(--font-heading) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: #0F1D2E !important;
+  margin: 0 0 12px !important;
+}
+.patient-page .patient-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.patient-page .detail-grid {
+  gap: 14px !important;
+  margin-top: 0 !important;
+}
+.patient-page .detail-grid > div {
+  background: #EFF3F7 !important;
+  border: 1px solid #D5DEE7 !important;
+  border-radius: 10px !important;
+  padding: 14px 16px !important;
+  gap: 6px !important;
+  align-content: start;
+}
+.patient-page .detail-grid .module-panel-head,
+.patient-page .patient-history-grid .module-panel-head {
+  border-bottom: 1px solid #D5DEE7 !important;
+  padding-bottom: 8px !important;
+  margin-bottom: 8px !important;
+}
+.patient-page .detail-grid h4,
+.patient-page .patient-history-grid h4 {
+  font-family: var(--font-heading) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #0F1D2E !important;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0 !important;
+}
+.patient-page .detail-grid p {
+  font-size: 13.5px;
+  color: #181C1C;
+  margin: 0;
+}
+.patient-page .patient-history-grid {
+  margin-top: 16px !important;
+  gap: 16px !important;
+}
+.patient-page .patient-history-grid > .panel {
+  background: #EFF3F7 !important;
+  border: 1px solid #D5DEE7 !important;
+  border-radius: 12px !important;
+  padding: 16px !important;
+  box-shadow: none !important;
+}
+.patient-page .care-note-card {
+  background: #FFFFFF !important;
+  border: 1px solid #D5DEE7 !important;
+  border-radius: 10px !important;
+  padding: 12px 14px !important;
+}
+.patient-page .care-note-head strong {
+  color: #1B3B5A !important;
+  font-weight: 600 !important;
+}
+.patient-page .care-note-card p {
+  color: #181C1C;
+  font-size: 13px;
+  margin: 0;
+}
+.patient-tx-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #D5DEE7;
+  border-radius: 10px;
+  background: #FFFFFF;
+}
+.patient-tx-table-wrap.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.patient-tx-table-wrap.is-clickable:hover {
+  border-color: #1B3B5A;
+  box-shadow: 0 2px 8px rgba(27, 59, 90, 0.1);
+}
+.tx-expand-btn {
+  border: 1px solid #D5DEE7;
+  background: #EFF3F7;
+  color: #1B3B5A;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tx-expand-btn:hover {
+  background: #E2EBF3;
+  border-color: #1B3B5A;
+}
+.patient-tx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  color: #181C1C;
+}
+.patient-tx-table thead th {
+  background: #EFF3F7;
+  color: #1B3B5A;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid #D5DEE7;
+  white-space: nowrap;
+}
+.patient-tx-table tbody td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #E2EBF3;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.patient-tx-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.patient-tx-table tbody tr:hover {
+  background: #F7FAFC;
+}
+.patient-tx-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.patient-tx-table .tx-ref {
+  font-weight: 600;
+  color: #1B3B5A;
+}
+.patient-tx-table .tx-date {
+  color: #475569;
+  font-size: 12px;
+}
+.tx-status-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.tx-status-paid {
+  background: #E6F4EA;
+  color: #137333;
+}
+.tx-status-partial {
+  background: #FEF7E0;
+  color: #B06000;
+}
+.tx-status-due {
+  background: #FCE8E6;
+  color: #C5221F;
+}
+
 /* All Popup / Modal Cards Across Modules */
 .ui-modal-overlay {
   background: rgba(15, 29, 46, 0.56) !important;
@@ -15650,8 +16077,8 @@ label,
   background: #1E4E79 !important;
   border-color: #1E4E79 !important;
 }
-.ui-modal .ui-button.secondary,
-.ui-modal .ui-button.ghost {
+.ui-modal .ui-button.secondary:not(.primary),
+.ui-modal .ui-button.ghost:not(.primary) {
   border-color: #D5DEE7 !important;
   color: #181C1C !important;
   border-radius: 10px !important;
@@ -15787,15 +16214,20 @@ label,
   font-variant-numeric: tabular-nums;
 }
 .hosp-revenue-pop-actions button:last-child,
-.hosp-patient-detail-actions button:last-child {
+.hosp-patient-detail-actions button:last-child,
+.ui-modal .hosp-revenue-pop-actions .ui-button:last-child,
+.ui-modal .hosp-patient-detail-actions .ui-button:last-child {
   background: #1B3B5A !important;
   color: #FFFFFF !important;
   border-color: #1B3B5A !important;
   border-radius: 10px !important;
 }
 .hosp-revenue-pop-actions button:last-child:hover,
-.hosp-patient-detail-actions button:last-child:hover {
+.hosp-patient-detail-actions button:last-child:hover,
+.ui-modal .hosp-revenue-pop-actions .ui-button:last-child:hover,
+.ui-modal .hosp-patient-detail-actions .ui-button:last-child:hover {
   background: #1E4E79 !important;
+  color: #FFFFFF !important;
   border-color: #1E4E79 !important;
 }
 .hosp-modal-tabs {

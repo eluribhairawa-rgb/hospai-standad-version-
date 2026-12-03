@@ -28,6 +28,8 @@ type StockItem = {
   mfg_date?: string;
   expiry_date?: string;
   qty_available: number;
+  loose_units?: number;
+  units_per_strip?: number;
   qty_quarantine?: number;
   quantity: number;
   unit_price: number;
@@ -239,6 +241,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       medicine_name: string;
       generic_name?: string;
       total_qty: number;
+      total_loose: number;
       returned_pending: number;
       batch_count: number;
       total_val: number;
@@ -251,11 +254,14 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
     }>();
 
     for (const item of filteredStock) {
-      const key = item.medicine_name;
+      const cleanName = item.medicine_name.trim();
+      const unitKey = (item.unit_type || "").trim().toLowerCase();
+      const key = `${cleanName.toLowerCase()}||${unitKey}`;
       const existing = map.get(key) || {
-        medicine_name: item.medicine_name,
+        medicine_name: cleanName,
         generic_name: item.generic_name,
         total_qty: 0,
+        total_loose: 0,
         returned_pending: 0,
         batch_count: 0,
         total_val: 0,
@@ -268,9 +274,11 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       };
 
       existing.total_qty += item.qty_available;
+      existing.total_loose += item.loose_units || 0;
       existing.returned_pending += item.qty_quarantine || 0;
       existing.batch_count += 1;
-      existing.total_val += (item.qty_available * (item.unit_price || 0));
+      const pack = item.units_per_strip && item.units_per_strip > 0 ? item.units_per_strip : 10;
+      existing.total_val += ((item.qty_available + (item.loose_units || 0) / pack) * (item.unit_price || 0));
       if (!existing.unit_type && item.unit_type) existing.unit_type = item.unit_type;
       if (item.master_reorder_level != null) existing.reorder_level = item.master_reorder_level;
       if (!existing.supplier_name && item.supplier_name) {
@@ -544,10 +552,10 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               <tbody>
                 {medicineAggregates.map((m) => {
                   const isLow = m.total_qty <= m.reorder_level;
-                  const isOut = m.total_qty === 0;
+                  const isOut = m.total_qty === 0 && m.total_loose === 0;
 
                   return (
-                    <tr key={m.medicine_name} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                    <tr key={`${m.medicine_name}::${m.unit_type || ""}`} style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={{ padding: "0.6rem 0.75rem", fontWeight: 700, color: "#0f172a" }}>
                         {m.medicine_name}
                       </td>
@@ -559,6 +567,11 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                       </td>
                       <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700 }}>
                         {m.total_qty + m.returned_pending}
+                        {m.total_loose > 0 && (
+                          <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "#1B3B5A", marginLeft: "4px" }}>
+                            (+{m.total_loose} tab)
+                          </span>
+                        )}
                         {m.returned_pending > 0 && (
                           <div style={{ fontSize: "0.68rem", fontWeight: 500, color: "#64748b" }}>
                             {m.total_qty} sellable + {m.returned_pending} returned
@@ -722,7 +735,14 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                       <td style={{ padding: "0.5rem 0.75rem", fontWeight: isExpired ? 700 : 500, color: isExpired ? "#dc2626" : "#334155" }}>
                         {b.expiry_date || "-"}
                       </td>
-                      <td style={{ padding: "0.5rem 0.75rem", textAlign: "center", fontWeight: 700 }}>{b.qty_available}</td>
+                      <td style={{ padding: "0.5rem 0.75rem", textAlign: "center", fontWeight: 700 }}>
+                        {b.qty_available}
+                        {(b.loose_units || 0) > 0 && (
+                          <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "#1B3B5A", marginLeft: "4px" }}>
+                            (+{b.loose_units} tab)
+                          </span>
+                        )}
+                      </td>
                       <td style={{ padding: "0.5rem 0.75rem", textAlign: "right" }}>₹{b.unit_price}</td>
                       <td style={{ padding: "0.5rem 0.75rem", fontWeight: 600, color: "#0f172a" }}>
                         {b.supplier_name || "-"}
@@ -959,7 +979,14 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   <td style={{ padding: "0.6rem 0.75rem", fontWeight: 600 }}>{item.medicine_name}</td>
                   <td style={{ padding: "0.6rem 0.75rem", color: "#475569" }}>{item.unit_type || "-"}</td>
                   <td style={{ padding: "0.6rem 0.75rem", color: "#475569" }}>{item.batch_no}</td>
-                  <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700 }}>{item.qty_available}</td>
+                  <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700 }}>
+                    {item.qty_available}
+                    {(item.loose_units || 0) > 0 && (
+                      <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "#1B3B5A", marginLeft: "4px" }}>
+                        (+{item.loose_units} tab)
+                      </span>
+                    )}
+                  </td>
                   <td style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>
                     <Button
                       type="button"
@@ -1118,7 +1145,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               >
                 {stock.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.medicine_name}{s.unit_type ? ` (${s.unit_type})` : ""} — Batch: {s.batch_no}, Avail: {s.qty_available}
+                    {s.medicine_name}{s.unit_type ? ` (${s.unit_type})` : ""} — Batch: {s.batch_no}, Avail: {s.qty_available}{(s.loose_units || 0) > 0 ? ` (+${s.loose_units} tab)` : ""}
                   </option>
                 ))}
               </select>

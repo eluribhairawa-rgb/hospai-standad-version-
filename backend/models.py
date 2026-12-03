@@ -1762,6 +1762,7 @@ class PharmacyInventory(Base):
     total_strips: Mapped[Optional[int]] = mapped_column(Integer, server_default=text('0'))
     strip_cost: Mapped[Optional[float]] = mapped_column(Double(53), server_default=text('0.0'))
     units_per_strip: Mapped[Optional[float]] = mapped_column(Double(53), server_default=text('0'))
+    loose_units: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
     item_category: Mapped[Optional[str]] = mapped_column(Text, server_default=text("'medicine'::text"))
     medicine_id: Mapped[Optional[int]] = mapped_column(Integer)
     mfg_date: Mapped[Optional[datetime.date]] = mapped_column(Date)

@@ -128,17 +128,19 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
       s.supplier_name.toLowerCase().includes(q) ||
       (s.contact_person || "").toLowerCase().includes(q) ||
       (s.phone || "").toLowerCase().includes(q) ||
-      (s.gst_number || "").toLowerCase().includes(q)
+      (s.gst_number || "").toLowerCase().includes(q) ||
+      (s.drug_license_no || "").toLowerCase().includes(q) ||
+      (s.address || "").toLowerCase().includes(q)
     );
   }, [suppliers, searchQuery]);
 
   const handleExportSuppliersCsv = () => {
     downloadCsv(
       "pharmacy_suppliers.csv",
-      ["Supplier Name", "Contact Person", "Phone", "Email", "GST Number", "Drug License No", "Status", "Credit Limit", "Payment Terms"],
+      ["Supplier Name", "Contact Person", "Phone", "Email", "GST Number", "Drug License No", "Address", "Status", "Credit Limit", "Payment Terms"],
       filteredSuppliers.map((s) => [
         s.supplier_name, s.contact_person || "", s.phone || "", s.email || "",
-        s.gst_number || "", s.drug_license_no || "", s.status, s.credit_limit ?? "", s.payment_terms || "",
+        s.gst_number || "", s.drug_license_no || "", s.address || "", s.status, s.credit_limit ?? "", s.payment_terms || "",
       ])
     );
   };
@@ -338,6 +340,8 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
                   <th style={{ padding: "0.6rem 0.75rem" }}>Contact Person</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Phone / Mobile</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>GST Number</th>
+                  <th style={{ padding: "0.6rem 0.75rem" }}>Drug License No</th>
+                  <th style={{ padding: "0.6rem 0.75rem" }}>Address</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Status</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "right" }}>Actions</th>
                 </tr>
@@ -356,6 +360,12 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
                     </td>
                     <td style={{ padding: "0.6rem 0.75rem", color: "#64748b", fontFamily: "monospace" }}>
                       {s.gst_number || "-"}
+                    </td>
+                    <td style={{ padding: "0.6rem 0.75rem", color: "#64748b", fontFamily: "monospace" }}>
+                      {s.drug_license_no || "-"}
+                    </td>
+                    <td style={{ padding: "0.6rem 0.75rem", color: "#475569", maxWidth: "220px", whiteSpace: "normal" }}>
+                      {s.address || "-"}
                     </td>
                     <td style={{ padding: "0.6rem 0.75rem" }}>
                       <span

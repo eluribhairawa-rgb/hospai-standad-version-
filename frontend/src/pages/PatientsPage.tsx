@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import MarkdownReport from "../components/MarkdownReport";
 import DocumentUploadDropzone from "../components/DocumentUploadDropzone";
-import { Alert, Badge, Button, Checkbox, ConfirmDialog, Input, Select, Table, TableCell, TableHead, TableRow, Tabs, TabsContent, TabsTrigger, Textarea } from "../components/ui";
+import { Alert, Badge, Button, Checkbox, ConfirmDialog, Input, Modal, Select, Table, TableCell, TableHead, TableRow, Tabs, TabsContent, TabsTrigger, Textarea } from "../components/ui";
 import { API_BASE, SUPPORTED_DOCUMENT_ACCEPT, SUPPORTED_DOCUMENT_EXTENSIONS } from "../lib/constants";
 import { apiFetch, reportError } from "../lib/api";
 import { calculateAgeFromDob, formatDate, formatDateTimeIST, getISTDateTimeKey, getTimestamp, stripUploadTimestampPrefix } from "../lib/format";
@@ -39,6 +39,7 @@ type PatientInvoice = {
   id: number;
   invoice_no?: string;
   module?: string;
+  doctor_name?: string;
   total_amount?: number;
   paid_amount?: number;
   due_amount?: number;
@@ -243,6 +244,7 @@ export default function PatientsPage({
   const [deletingPatient, setDeletingPatient] = useState(false);
   const [query, setQuery] = useState("");
   const [visitStatus, setVisitStatus] = useState<"all" | "ip" | "op">("all");
+  const [selectedDate, setSelectedDate] = useState("");
   const [results, setResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -317,6 +319,7 @@ export default function PatientsPage({
   const handleClearSearch = () => {
     setQuery("");
     setVisitStatus("all");
+    setSelectedDate("");
     setResults([]);
     setSearched(false);
     setActiveQuery("");
@@ -334,15 +337,23 @@ export default function PatientsPage({
   };
 
   const displayPatients = useMemo(() => {
-    if (!selectedPatient?.patient_id) return baseList;
+    const filteredList = selectedDate
+      ? baseList.filter((p) => {
+          const istDate = getISTDateTimeKey(p.created_at).slice(0, 10);
+          const rawDate = String(p.created_at || "").slice(0, 10);
+          return (istDate || rawDate) === selectedDate;
+        })
+      : baseList;
+
+    if (!selectedPatient?.patient_id) return filteredList;
     const selId = selectedPatient.patient_id.trim().toLowerCase();
-    const exists = baseList.some((p) => (p.patient_id || "").trim().toLowerCase() === selId);
+    const exists = filteredList.some((p) => (p.patient_id || "").trim().toLowerCase() === selId);
     if (!exists) {
       const fromAll = patients.find((p) => (p.patient_id || "").trim().toLowerCase() === selId);
-      return [fromAll || selectedPatient, ...baseList];
+      return [fromAll || selectedPatient, ...filteredList];
     }
-    return baseList;
-  }, [baseList, selectedPatient, patients]);
+    return filteredList;
+  }, [baseList, selectedDate, selectedPatient, patients]);
 
   useEffect(() => {
     if (!selectedPatient?.patient_id) return;
@@ -394,6 +405,14 @@ export default function PatientsPage({
               </button>
             ))}
           </div>
+          <Input
+            type="date"
+            value={selectedDate}
+            onChange={(event) => setSelectedDate(event.target.value)}
+            aria-label="Filter patients by date"
+            title="Filter by created date"
+            style={{ width: "auto", minWidth: "155px" }}
+          />
           <Input
             value={query}
             onChange={(event) => setQuery(normalizeSearchQuery(event.target.value, "+91"))}
@@ -458,17 +477,13 @@ export default function PatientsPage({
                   <TableCell>{createdAt}</TableCell>
                   <TableCell className="row-actions">
                     <Button
-                      variant={expanded ? "secondary" : "ghost"}
+                      variant={expanded ? "primary" : "secondary"}
                       size="sm"
+                      className="hosp-patient-view-btn"
                       onClick={(e) => {
                         e.stopPropagation();
                         onSelect(expanded ? null : patient);
                       }}
-                      style={
-                        expanded
-                          ? { fontWeight: 700 }
-                          : { fontWeight: 700, color: "#1B3B5A", border: "1px solid #ccfbf1", background: "#f0fdfa" }
-                      }
                     >
                       {expanded ? "Hide" : "View"}
                     </Button>
@@ -684,6 +699,7 @@ function PatientDetail({
   const [diagnosticTransactions, setDiagnosticTransactions] = useState<PatientDiagnostic[]>([]);
   const [appointmentTransactions, setAppointmentTransactions] = useState<any[]>([]);
   const [vitalsHistory, setVitalsHistory] = useState<PatientVital[]>([]);
+  const [txModalOpen, setTxModalOpen] = useState(false);
   const [downloadReady, setDownloadReady] = useState<Record<number, Record<string, boolean>>>({});
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -760,7 +776,7 @@ function PatientDetail({
     try {
       const p = await apiFetch<{ patient: Patient }>(`/api/patients/${patientId}`);
       setPatient(p.patient);
-      const requests: Promise<any>[] = [
+      const [docs, adm, mv, enc, bedData, med, noteData, certificateData, appointmentsData, vitalsData, maybeInvoices, maybeDiagnostics] = await Promise.all([
         apiFetch<{ documents?: DocumentItem[] }>(`/api/patients/${patientId}/documents`),
         apiFetch<{ admissions?: Admission[] }>(`/api/patients/${patientId}/admissions`),
         apiFetch<{ movements?: PatientMovement[] }>(`/api/patients/${patientId}/movements`),
@@ -771,28 +787,13 @@ function PatientDetail({
         apiFetch<{ certificates?: Certificate[] }>(`/api/patients/${patientId}/certificates`),
         apiFetch<{ appointments?: any[] }>(`/api/appointments?patient_id=${encodeURIComponent(patientId)}`),
         apiFetch<{ vitals?: PatientVital[] }>(`/api/patients/${patientId}/vitals`),
-      ];
-      if (canReadBilling) {
-        requests.push(apiFetch<{ invoices?: PatientInvoice[] }>(`/api/billing/invoices?patient_id=${encodeURIComponent(patientId)}`));
-      }
-      if (canReadLab) {
-        requests.push(apiFetch<{ diagnostics?: PatientDiagnostic[] }>(`/api/lab/diagnostics?patient_id=${encodeURIComponent(patientId)}`));
-      }
-      const results = await Promise.all(requests);
-      const [docs, adm, mv, enc, bedData, med, noteData, certificateData, appointmentsData, vitalsData, maybeInvoices, maybeDiagnostics] = results as [
-        { documents?: DocumentItem[] },
-        { admissions?: Admission[] },
-        { movements?: PatientMovement[] },
-        { encounters?: Encounter[] },
-        { beds?: BedAllocation[] },
-        { medications?: MedicationSchedule[] },
-        { notes?: ObservationNote[] },
-        { certificates?: Certificate[] },
-        { appointments?: any[] },
-        { vitals?: PatientVital[] },
-        ({ invoices?: PatientInvoice[] } | undefined)?,
-        ({ diagnostics?: PatientDiagnostic[] } | undefined)?,
-      ];
+        canReadBilling
+          ? apiFetch<{ invoices?: PatientInvoice[] }>(`/api/billing/invoices?patient_id=${encodeURIComponent(patientId)}`)
+          : Promise.resolve(undefined),
+        canReadLab
+          ? apiFetch<{ diagnostics?: PatientDiagnostic[] }>(`/api/lab/diagnostics?patient_id=${encodeURIComponent(patientId)}`)
+          : Promise.resolve(undefined),
+      ]);
       setDocuments(docs.documents || []);
       setAdmissions(adm.admissions || []);
       setMovements(mv.movements || []);
@@ -858,8 +859,8 @@ function PatientDetail({
     if (!patient || !editForm) return;
     const name = editForm.name.trim();
     const lastName = editForm.last_name.trim();
-    if (!name || !lastName) {
-      setNotice({ type: "warning", message: "First name and last name are required." });
+    if (!name) {
+      setNotice({ type: "warning", message: "First name is required." });
       return;
     }
     if (editForm.insurance_provider.trim() && !editForm.insurance_policy_no.trim()) {
@@ -1405,6 +1406,193 @@ function PatientDetail({
     return events.sort((a, b) => getTimestamp(b.at || "") - getTimestamp(a.at || ""));
   }, [realAdmissions, encounters, movements, notes, documents, appointmentTransactions]);
 
+  const unifiedTransactions = useMemo(() => {
+    type TransactionRow = {
+      key: string;
+      reference: string;
+      details: string;
+      dateLabel: string;
+      sortAt: string;
+      totalAmount: number | null;
+      paidAmount: number | null;
+      dueAmount: number | null;
+      status: string;
+    };
+
+    const rows: TransactionRow[] = [];
+    const seenInvoiceNos = new Set<string>();
+    const diagByInvoiceNo = new Map<string, PatientDiagnostic[]>();
+
+    if (canReadLab) {
+      diagnosticTransactions.forEach((record) => {
+        const invKey = String(record.invoice_no || "").trim().toUpperCase();
+        if (!invKey) return;
+        const list = diagByInvoiceNo.get(invKey) || [];
+        list.push(record);
+        diagByInvoiceNo.set(invKey, list);
+      });
+    }
+
+    const coveredAppointmentIds = new Set<string | number>();
+    const opInvoiceDetailById = new Map<number, string>();
+
+    if (canReadBilling) {
+      const opInvoices = billingInvoices.filter((inv) => {
+        const mod = String(inv.module || "").trim().toUpperCase();
+        const no = String(inv.invoice_no || "").trim().toUpperCase();
+        return mod === "OP" || no.startsWith("INV-OP-");
+      });
+
+      opInvoices.forEach((inv) => {
+        const invDate = getISTDateTimeKey(inv.created_at).slice(0, 10) || String(inv.created_at || "").slice(0, 10);
+        const invDoc = String(inv.doctor_name || "").trim().toLowerCase();
+        const invTotal = Number(inv.total_amount || 0);
+
+        const match = appointmentTransactions.find((appt) => {
+          if (coveredAppointmentIds.has(appt.id)) return false;
+          const apptDate = String(appt.appointment_date || "").slice(0, 10);
+          if (!invDate || !apptDate || invDate !== apptDate) return false;
+          const apptDoc = String(appt.doctor_name || "").trim().toLowerCase();
+          if (invDoc && apptDoc && invDoc !== apptDoc) return false;
+          const apptFee = Number(appt.consultation_fee || 0);
+          return invTotal >= apptFee || apptFee === 0;
+        });
+
+        if (match) {
+          coveredAppointmentIds.add(match.id);
+          const parts = [];
+          if (match.doctor_name) parts.push(`Dr. ${match.doctor_name}`);
+          if (match.token_no !== undefined && match.token_no !== null && match.token_no !== "") {
+            parts.push(`Token #${match.token_no}`);
+          }
+          if (parts.length > 0) {
+            opInvoiceDetailById.set(inv.id, `OP (${parts.join(" · ")})`);
+          }
+        }
+      });
+
+      billingInvoices.forEach((invoice) => {
+        const invNo = String(invoice.invoice_no || `INV-${invoice.id}`).trim();
+        const normNo = invNo.toUpperCase();
+        if (seenInvoiceNos.has(normNo)) return;
+        seenInvoiceNos.add(normNo);
+
+        let details = invoice.module || "Invoice";
+        const linkedDiag = diagByInvoiceNo.get(normNo);
+        if (linkedDiag && linkedDiag.length > 0) {
+          const testNames = linkedDiag.map((d) => d.test_name).filter(Boolean).join(", ");
+          if (testNames) details = `${details} · ${testNames}`;
+        } else if (opInvoiceDetailById.has(invoice.id)) {
+          details = opInvoiceDetailById.get(invoice.id) || details;
+        } else if (invoice.doctor_name) {
+          details = `${details} · Dr. ${invoice.doctor_name}`;
+        }
+
+        rows.push({
+          key: `invoice-${invoice.id}`,
+          reference: invNo,
+          details,
+          dateLabel: formatDateTimeIST(invoice.created_at),
+          sortAt: invoice.created_at || "",
+          totalAmount: Number(invoice.total_amount ?? 0),
+          paidAmount: Number(invoice.paid_amount ?? 0),
+          dueAmount: Number(invoice.due_amount ?? 0),
+          status: invoice.payment_status || "-",
+        });
+      });
+    }
+
+    if (canReadLab) {
+      diagnosticTransactions.forEach((record) => {
+        const normNo = String(record.invoice_no || "").trim().toUpperCase();
+        if (canReadBilling && normNo && seenInvoiceNos.has(normNo)) return;
+        rows.push({
+          key: `diagnostic-${record.id}`,
+          reference: record.invoice_no || `DIAG-${record.id}`,
+          details: `LAB · ${record.test_name || `Diagnostic #${record.id}`}`,
+          dateLabel: formatDateTimeIST(record.created_at),
+          sortAt: record.created_at || "",
+          totalAmount: Number(record.amount ?? 0),
+          paidAmount: Number(record.paid_amount ?? 0),
+          dueAmount: Number(record.due_amount ?? 0),
+          status: record.status || "-",
+        });
+      });
+    }
+
+    appointmentTransactions.forEach((appt) => {
+      if (canReadBilling && coveredAppointmentIds.has(appt.id)) return;
+      const fee = Number(appt.consultation_fee ?? 0);
+      if (fee <= 0) return;
+      const isCompleted = String(appt.status || "").toLowerCase() === "completed";
+      rows.push({
+        key: `appointment-${appt.id}`,
+        reference: appt.token_no !== undefined && appt.token_no !== null ? `Token #${appt.token_no}` : `APPT-${appt.id}`,
+        details: `Consultation · Dr. ${appt.doctor_name || "Unassigned"}`,
+        dateLabel: formatAppointmentDate(appt.appointment_date),
+        sortAt: appt.appointment_date || "",
+        totalAmount: fee,
+        paidAmount: isCompleted ? fee : null,
+        dueAmount: isCompleted ? 0 : null,
+        status: appt.status || "-",
+      });
+    });
+
+    return rows.sort((a, b) => getTimestamp(b.sortAt) - getTimestamp(a.sortAt));
+  }, [billingInvoices, diagnosticTransactions, appointmentTransactions, canReadBilling, canReadLab]);
+
+  const txTotals = useMemo(() => {
+    return unifiedTransactions.reduce(
+      (acc, tx) => {
+        acc.total += tx.totalAmount ?? 0;
+        acc.paid += tx.paidAmount ?? 0;
+        acc.due += tx.dueAmount ?? 0;
+        return acc;
+      },
+      { total: 0, paid: 0, due: 0 }
+    );
+  }, [unifiedTransactions]);
+
+  const renderTransactionTable = () => (
+    <table className="patient-tx-table">
+      <thead>
+        <tr>
+          <th>Reference</th>
+          <th>Details</th>
+          <th>Date</th>
+          <th className="num">Total</th>
+          <th className="num">Paid</th>
+          <th className="num">Due</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {unifiedTransactions.map((tx) => {
+          const statusNorm = String(tx.status || "").toLowerCase();
+          const statusVariant =
+            statusNorm === "paid" || statusNorm === "completed"
+              ? "paid"
+              : statusNorm === "partial"
+                ? "partial"
+                : "due";
+          return (
+            <tr key={tx.key}>
+              <td className="tx-ref">{tx.reference}</td>
+              <td className="tx-details">{tx.details}</td>
+              <td className="tx-date">{tx.dateLabel}</td>
+              <td className="num">{tx.totalAmount !== null ? formatCurrency(tx.totalAmount) : "-"}</td>
+              <td className="num">{tx.paidAmount !== null ? formatCurrency(tx.paidAmount) : "-"}</td>
+              <td className="num">{tx.dueAmount !== null ? formatCurrency(tx.dueAmount) : "-"}</td>
+              <td>
+                <span className={`tx-status-pill tx-status-${statusVariant}`}>{tx.status}</span>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+
   if (loading) {
     return (
       <section className="panel">
@@ -1632,77 +1820,63 @@ function PatientDetail({
           
           <div className="module-panel-head" style={{ marginTop: '2rem' }}>
             <h4>Transaction History</h4>
+            {unifiedTransactions.length > 0 ? (
+              <button type="button" className="tx-expand-btn" onClick={() => setTxModalOpen(true)}>
+                Open Table
+              </button>
+            ) : null}
           </div>
           {!canReadBilling && !canReadLab ? (
             <p className="muted">No billing or diagnostics access for transaction history.</p>
+          ) : unifiedTransactions.length === 0 ? (
+            <p className="muted">No transactions recorded yet.</p>
           ) : (
-            <>
-              {canReadBilling && billingInvoices.length > 0 ? (
-                <div className="transaction-group">
-                  <h5>Billing</h5>
-                  <div className="care-note-list">
-                    {billingInvoices.slice(0, 6).map((invoice) => (
-                      <div key={`invoice-${invoice.id}`} className="care-note-card">
-                        <div className="care-note-head">
-                          <strong>{invoice.invoice_no || `INV-${invoice.id}`}</strong>
-                          <span className="muted">{formatDateTimeIST(invoice.created_at)}</span>
-                        </div>
-                        <p>
-                          {invoice.module || "Invoice"} · Total {formatCurrency(invoice.total_amount)} · Paid {formatCurrency(invoice.paid_amount)} · Due{" "}
-                          {formatCurrency(invoice.due_amount)}
-                        </p>
-                        <p className="muted">Status: {invoice.payment_status || "-"}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-              {canReadLab && diagnosticTransactions.length > 0 ? (
-                <div className="transaction-group">
-                  <h5>Diagnostics</h5>
-                  <div className="care-note-list">
-                    {diagnosticTransactions.slice(0, 6).map((record) => (
-                      <div key={`diagnostic-${record.id}`} className="care-note-card">
-                        <div className="care-note-head">
-                          <strong>{record.test_name || `Diagnostic #${record.id}`}</strong>
-                          <span className="muted">{formatDateTimeIST(record.created_at)}</span>
-                        </div>
-                        <p>
-                          {record.invoice_no || "No invoice"} · Amount {formatCurrency(record.amount)} · Paid {formatCurrency(record.paid_amount)} · Due{" "}
-                          {formatCurrency(record.due_amount)}
-                        </p>
-                        <p className="muted">Status: {record.status || "-"}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-              {appointmentTransactions.length > 0 ? (
-                <div className="transaction-group">
-                  <h5>Consultation Fees</h5>
-                  <div className="care-note-list">
-                    {appointmentTransactions.slice(0, 6).map((appt) => (
-                      <div key={`appointment-${appt.id}`} className="care-note-card">
-                        <div className="care-note-head">
-                          <strong>Consultation Fee - Token #{appt.token_no}</strong>
-                          <span className="muted">{formatAppointmentDate(appt.appointment_date)}</span>
-                        </div>
-                        <p>
-                          Doctor: {appt.doctor_name || "Unassigned"} · Fee: {formatCurrency(appt.consultation_fee)}
-                        </p>
-                        <p className="muted">Status: {appt.status || "-"}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-              {((canReadBilling && billingInvoices.length === 0) && (canReadLab && diagnosticTransactions.length === 0) && appointmentTransactions.length === 0) ||
-                (canReadBilling && !canReadLab && billingInvoices.length === 0 && appointmentTransactions.length === 0) ||
-                (!canReadBilling && canReadLab && diagnosticTransactions.length === 0 && appointmentTransactions.length === 0) ? (
-                <p className="muted">No transactions recorded yet.</p>
-              ) : null}
-            </>
+            <div
+              className="patient-tx-table-wrap is-clickable"
+              role="button"
+              tabIndex={0}
+              title="Click to open full transaction history"
+              onClick={() => setTxModalOpen(true)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setTxModalOpen(true);
+                }
+              }}
+            >
+              {renderTransactionTable()}
+            </div>
           )}
+          <Modal
+            open={txModalOpen}
+            onClose={() => setTxModalOpen(false)}
+            title="Transaction History"
+            description={`${patient?.name || "Patient"}${patient?.last_name ? ` ${patient.last_name}` : ""} · ${patient?.patient_id || patientId} · ${unifiedTransactions.length} record${unifiedTransactions.length === 1 ? "" : "s"}`}
+            className="hosp-revenue-pop-modal ui-modal-wide"
+          >
+            <div className="hosp-revenue-pop-summary" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "12px" }}>
+              <div>
+                <span>TOTAL BILLED</span>
+                <strong>{formatCurrency(txTotals.total)}</strong>
+              </div>
+              <div>
+                <span>PAID</span>
+                <strong style={{ color: "#137333" }}>{formatCurrency(txTotals.paid)}</strong>
+              </div>
+              <div>
+                <span>DUE</span>
+                <strong style={{ color: txTotals.due > 0 ? "#C5221F" : "#1B3B5A" }}>{formatCurrency(txTotals.due)}</strong>
+              </div>
+            </div>
+            <div className="patient-tx-table-wrap">
+              {renderTransactionTable()}
+            </div>
+            <div className="hosp-revenue-pop-actions">
+              <Button variant="secondary" onClick={() => setTxModalOpen(false)}>
+                Close
+              </Button>
+            </div>
+          </Modal>
         </div>
       </div>
       <div className="patient-care-section panel">

@@ -81,7 +81,14 @@ def collection_entries(db, target_date, period='today', date_to=None):
     parts = [f"""
         SELECT ip.created_at AS at, {_MODULE_CASE} AS category, i.patient_id,
                {_PATIENT_NAME.format(fallback='i.patient_name')} AS patient_name,
-               i.invoice_no AS reference, ip.amount AS amount, ip.payment_mode AS mode, 'payment' AS source
+               i.invoice_no AS reference, ip.amount AS amount, ip.payment_mode AS mode, 'payment' AS source,
+               CASE
+                   WHEN LOWER(COALESCE(ip.payment_mode, '')) = 'insurance'
+                        OR LOWER(COALESCE(i.payment_mode, '')) = 'insurance'
+                        OR EXISTS (SELECT 1 FROM insurance_claims ic WHERE ic.invoice_id = i.id)
+                   THEN 'Insurance'
+                   ELSE 'Self'
+               END AS payer
         FROM invoice_payments ip
         JOIN invoices i ON i.id = ip.invoice_id
         LEFT JOIN patients p ON p.patient_id = i.patient_id
@@ -94,7 +101,13 @@ def collection_entries(db, target_date, period='today', date_to=None):
                    {_PATIENT_NAME.format(fallback='i.patient_name')} AS patient_name,
                    i.invoice_no AS reference,
                    (i.paid_amount - COALESCE(pt.paid_total, 0)) + i.advance_amount - i.refunded_amount AS amount,
-                   COALESCE(i.payment_mode, 'recorded on bill') AS mode, 'bill' AS source
+                   COALESCE(i.payment_mode, 'recorded on bill') AS mode, 'bill' AS source,
+                   CASE
+                       WHEN LOWER(COALESCE(i.payment_mode, '')) = 'insurance'
+                            OR EXISTS (SELECT 1 FROM insurance_claims ic WHERE ic.invoice_id = i.id)
+                       THEN 'Insurance'
+                       ELSE 'Self'
+                   END AS payer
             FROM invoices i
             LEFT JOIN (SELECT invoice_id, SUM(amount) AS paid_total FROM invoice_payments GROUP BY invoice_id) pt ON pt.invoice_id = i.id
             LEFT JOIN patients p ON p.patient_id = i.patient_id
@@ -106,7 +119,8 @@ def collection_entries(db, target_date, period='today', date_to=None):
     parts.append(f"""
         SELECT d.created_at AS at, 'lab' AS category, d.patient_id,
                {_PATIENT_NAME.format(fallback='d.patient_name')} AS patient_name,
-               COALESCE(d.test_name, 'Lab test') AS reference, d.paid_amount AS amount, d.payment_mode AS mode, 'legacy_lab' AS source
+               COALESCE(d.test_name, 'Lab test') AS reference, d.paid_amount AS amount, d.payment_mode AS mode, 'legacy_lab' AS source,
+               CASE WHEN LOWER(COALESCE(d.payment_mode, '')) = 'insurance' THEN 'Insurance' ELSE 'Self' END AS payer
         FROM diagnostics d
         LEFT JOIN patients p ON p.patient_id = d.patient_id
         WHERE {diag_cond} AND (d.invoice_no IS NULL OR TRIM(d.invoice_no) = '') AND COALESCE(d.paid_amount, 0) <> 0
@@ -117,7 +131,13 @@ def collection_entries(db, target_date, period='today', date_to=None):
         SELECT ps.sold_at AS at, 'pharmacy' AS category, ps.patient_id,
                {_PATIENT_NAME.format(fallback='NULL')} AS patient_name,
                ps.medicine_name AS reference, ps.amount AS amount,
-               COALESCE(ps.payment_mode, ps.billing_type) AS mode, 'pharmacy_sale' AS source
+               COALESCE(ps.payment_mode, ps.billing_type) AS mode, 'pharmacy_sale' AS source,
+               CASE
+                   WHEN LOWER(COALESCE(ps.payment_mode, '')) = 'insurance'
+                        OR LOWER(COALESCE(ps.billing_type, '')) = 'insurance'
+                   THEN 'Insurance'
+                   ELSE 'Self'
+               END AS payer
         FROM pharmacy_sales ps
         LEFT JOIN patients p ON p.patient_id = ps.patient_id
         WHERE {sale_cond} AND ps.invoice_id IS NULL
@@ -139,12 +159,19 @@ def due_entries(db, target_date, date_to=None):
         cursor.execute(f"""
             SELECT i.created_at AS at, 'due' AS category, i.patient_id,
                    {_PATIENT_NAME.format(fallback='i.patient_name')} AS patient_name,
-                   i.invoice_no AS reference, i.due_amount AS amount, i.module AS mode, 'due' AS source
+                   i.invoice_no AS reference, i.due_amount AS amount, i.module AS mode, 'due' AS source,
+                   CASE
+                       WHEN LOWER(COALESCE(i.payment_mode, '')) = 'insurance'
+                            OR EXISTS (SELECT 1 FROM insurance_claims ic WHERE ic.invoice_id = i.id)
+                       THEN 'Insurance'
+                       ELSE 'Self'
+                   END AS payer
             FROM invoices i LEFT JOIN patients p ON p.patient_id = i.patient_id
             WHERE {date_clause('i.created_at')} BETWEEN DATE(?) AND DATE(?) AND i.due_amount > 0
             UNION ALL
             SELECT d.created_at, 'due', d.patient_id, {_PATIENT_NAME.format(fallback='d.patient_name')},
-                   COALESCE(d.test_name, 'Lab test'), d.due_amount, 'LAB', 'due'
+                   COALESCE(d.test_name, 'Lab test'), d.due_amount, 'LAB', 'due',
+                   CASE WHEN LOWER(COALESCE(d.payment_mode, '')) = 'insurance' THEN 'Insurance' ELSE 'Self' END AS payer
             FROM diagnostics d LEFT JOIN patients p ON p.patient_id = d.patient_id
             WHERE {date_clause('d.created_at')} BETWEEN DATE(?) AND DATE(?) AND d.due_amount > 0
               AND (d.invoice_no IS NULL OR TRIM(d.invoice_no) = '')
@@ -164,6 +191,7 @@ def _entry(row):
         'reference': r.get('reference'),
         'amount': round(float(r.get('amount') or 0), 2),
         'mode': r.get('mode'),
+        'payer': r.get('payer') or ('Insurance' if str(r.get('mode') or '').strip().lower() == 'insurance' else 'Self'),
         'source': r.get('source'),
     }
 

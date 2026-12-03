@@ -27,6 +27,8 @@ type StockBatch = {
   mfg_date?: string;
   expiry_date?: string;
   qty_available: number;
+  loose_units?: number;
+  units_per_strip?: number;
   unit_price: number;
   mrp?: number;
   unit_type?: string;
@@ -47,6 +49,7 @@ type CartItem = {
   batch_no: string;
   expiry_date?: string;
   available_qty: number;
+  loose_units?: number;
   quantity: number;
   base_unit_price: number;
   unit_price: number;
@@ -73,6 +76,12 @@ function parsePackUnits(packSize?: string): number {
     if (n > 0) return n;
   }
   return 10;
+}
+
+function formatBatchStock(qty: number, loose?: number): string {
+  const q = Number(qty || 0);
+  const l = Number(loose || 0);
+  return l > 0 ? `${q} (+${l} tab)` : `${q}`;
 }
 
 function calcEffectiveUnitPrice(baseUnitPrice: number, batchUnitType: string, sellUnit: string, unitsPerPack: number): number {
@@ -156,7 +165,7 @@ function prescribedQuantity(med: IncomingRxMedicine): number {
   return Math.max(1, Math.ceil(dosesPerDay(med.frequency) * durationDays(med.duration)) || 1);
 }
 
-const isUsableBatch = (b: StockBatch) => b.qty_available > 0 && (!b.expiry_date || new Date(b.expiry_date) >= new Date());
+const isUsableBatch = (b: StockBatch) => (b.qty_available > 0 || (b.loose_units || 0) > 0) && (!b.expiry_date || new Date(b.expiry_date) >= new Date());
 
 /** Inventory batches for a prescribed name: exact brand/generic match first, then "starts with" (e.g. "dolo" -> "Dolo 650"). */
 function matchRxBatches(name: string, batches: StockBatch[]): StockBatch[] {
@@ -401,13 +410,14 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           batch_no: batch.batch_no,
           expiry_date: batch.expiry_date,
           available_qty: batch.qty_available,
+          loose_units: batch.loose_units || 0,
           quantity: take,
           base_unit_price: basePrice,
           unit_price: basePrice,
           mrp: batch.mrp || basePrice,
           batch_unit_type: batchUnit,
           sell_unit: batchUnit,
-          units_per_pack: parsePackUnits(batch.pack_size),
+          units_per_pack: batch.units_per_strip && batch.units_per_strip > 0 ? batch.units_per_strip : parsePackUnits(batch.pack_size),
           discount_percent: 0,
           gst_rate: batch.gst_rate || 12,
           stock_source: batch.stock_source || "CASH",
@@ -501,7 +511,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
 
     const matches = allBatches.filter((b) => {
       const isNotExpired = !b.expiry_date || new Date(b.expiry_date) >= new Date();
-      const hasStock = b.qty_available > 0;
+      const hasStock = b.qty_available > 0 || (b.loose_units || 0) > 0;
       const matchText = (b.medicine_name || "").toLowerCase().includes(q) ||
         (b.generic_name || "").toLowerCase().includes(q) ||
         (b.batch_no || "").toLowerCase().includes(q);
@@ -524,22 +534,35 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
       setNotice({ type: "warning", message: "Please enter a valid quantity greater than 0" });
       return;
     }
-    if (qty > selectedBatch.qty_available) {
-      setNotice({ type: "warning", message: `Quantity cannot exceed available stock (${selectedBatch.qty_available})` });
+    const pack = selectedBatch.units_per_strip && selectedBatch.units_per_strip > 0 ? selectedBatch.units_per_strip : parsePackUnits(selectedBatch.pack_size);
+    const baseUnit = selectedBatch.effective_unit_type || selectedBatch.unit_type || selectedBatch.medicine_unit || selectedBatch.medicine_dosage_form || selectedBatch.medicine_category || "Tablet";
+    const autoLooseTablet = baseUnit.toLowerCase() === "strip" && selectedBatch.qty_available <= 0 && (selectedBatch.loose_units || 0) > 0;
+    const initialSellUnit = autoLooseTablet ? "Tablet" : baseUnit;
+    const maxBatchAdd = autoLooseTablet ? (selectedBatch.loose_units || 0) : selectedBatch.qty_available;
+
+    if (qty > maxBatchAdd) {
+      setNotice({ type: "warning", message: `Quantity cannot exceed available stock (${maxBatchAdd})` });
       return;
     }
 
     const existingIndex = cart.findIndex((c) => c.batch_id === selectedBatch.id);
     if (existingIndex >= 0) {
       const updated = [...cart];
-      const newQty = updated[existingIndex].quantity + qty;
-      if (newQty > selectedBatch.qty_available) {
-        setNotice({ type: "warning", message: `Total in cart (${newQty}) exceeds stock (${selectedBatch.qty_available})` });
+      const existingItem = updated[existingIndex];
+      const newQty = existingItem.quantity + qty;
+      const existingMax =
+        existingItem.batch_unit_type.toLowerCase() === "strip" && existingItem.sell_unit.toLowerCase() === "tablet"
+          ? existingItem.available_qty * Math.max(1, existingItem.units_per_pack) + (existingItem.loose_units || 0)
+          : existingItem.available_qty;
+      if (newQty > existingMax) {
+        setNotice({ type: "warning", message: `Total in cart (${newQty}) exceeds stock (${existingMax})` });
         return;
       }
       updated[existingIndex].quantity = newQty;
       setCart(updated);
     } else {
+      const basePrice = selectedBatch.unit_price || 0;
+      const effPrice = calcEffectiveUnitPrice(basePrice, baseUnit, initialSellUnit, pack);
       setCart([
         ...cart,
         {
@@ -550,13 +573,14 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           batch_no: selectedBatch.batch_no,
           expiry_date: selectedBatch.expiry_date,
           available_qty: selectedBatch.qty_available,
+          loose_units: selectedBatch.loose_units || 0,
           quantity: qty,
-          base_unit_price: selectedBatch.unit_price || 0,
-          unit_price: selectedBatch.unit_price || 0,
-          mrp: selectedBatch.mrp || selectedBatch.unit_price || 0,
-          batch_unit_type: selectedBatch.effective_unit_type || selectedBatch.unit_type || selectedBatch.medicine_unit || selectedBatch.medicine_dosage_form || selectedBatch.medicine_category || "Tablet",
-          sell_unit: selectedBatch.effective_unit_type || selectedBatch.unit_type || selectedBatch.medicine_unit || selectedBatch.medicine_dosage_form || selectedBatch.medicine_category || "Tablet",
-          units_per_pack: parsePackUnits(selectedBatch.pack_size),
+          base_unit_price: basePrice,
+          unit_price: effPrice,
+          mrp: selectedBatch.mrp || basePrice,
+          batch_unit_type: baseUnit,
+          sell_unit: initialSellUnit,
+          units_per_pack: pack,
           discount_percent: 0,
           gst_rate: selectedBatch.gst_rate || 12,
           stock_source: selectedBatch.stock_source || "CASH",
@@ -581,7 +605,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
     const item = cart[index];
     const maxAllowed =
       item.batch_unit_type.toLowerCase() === "strip" && item.sell_unit.toLowerCase() === "tablet"
-        ? item.available_qty * Math.max(1, item.units_per_pack)
+        ? item.available_qty * Math.max(1, item.units_per_pack) + (item.loose_units || 0)
         : item.available_qty;
     if (qty > maxAllowed) {
       setNotice({ type: "warning", message: `Quantity cannot exceed available stock (${maxAllowed} ${item.sell_unit}(s))` });
@@ -943,6 +967,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           batch_id: c.batch_id,
           medicine_name: c.medicine_name,
           quantity: c.quantity,
+          sell_unit: c.sell_unit,
+          units_per_pack: c.units_per_pack,
           price: c.unit_price,
           discount: (c.unit_price * c.quantity * (c.discount_percent / 100)),
           tax: ((c.unit_price * c.quantity * (1 - c.discount_percent / 100)) * (c.gst_rate / 100)),
@@ -1813,7 +1839,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                           <div style={{ textAlign: "right" }}>
                             <div style={{ fontWeight: 700, color: "#1B3B5A", fontSize: "0.9rem" }}>₹{batch.unit_price}</div>
                             <div style={{ fontSize: "0.75rem", color: batch.qty_available <= 10 ? "#e11d48" : "#16a34a", fontWeight: 600 }}>
-                              Stock: {batch.qty_available}
+                              Stock: {formatBatchStock(batch.qty_available, batch.loose_units)}
                             </div>
                           </div>
                         </div>
@@ -1847,7 +1873,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
               {selectedBatch && (
                 <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "6px", padding: "0.6rem 0.85rem", fontSize: "0.825rem", color: "#166534", display: "flex", justifyContent: "space-between", marginBottom: "1rem" }}>
                   <span>Selected: <strong>{selectedBatch.medicine_name}</strong> (Batch: {selectedBatch.batch_no}, Exp: {selectedBatch.expiry_date})</span>
-                  <span>Available: <strong>{selectedBatch.qty_available}</strong> | Rate: <strong>₹{selectedBatch.unit_price}</strong></span>
+                  <span>Available: <strong>{formatBatchStock(selectedBatch.qty_available, selectedBatch.loose_units)}</strong> | Rate: <strong>₹{selectedBatch.unit_price}</strong></span>
                 </div>
               )}
 
@@ -1949,7 +1975,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                                 min={0}
                                 max={
                                   item.batch_unit_type.toLowerCase() === "strip" && item.sell_unit.toLowerCase() === "tablet"
-                                    ? item.available_qty * Math.max(1, item.units_per_pack)
+                                    ? item.available_qty * Math.max(1, item.units_per_pack) + (item.loose_units || 0)
                                     : item.available_qty
                                 }
                                 value={item.quantity > 0 ? item.quantity : ""}
@@ -2787,8 +2813,9 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
             <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
               <Button
                 type="button"
+                variant="primary"
                 className="primary"
-                style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A", color: "#FFFFFF" }}
                 onClick={handlePrintInvoice}
               >
                 Print Invoice

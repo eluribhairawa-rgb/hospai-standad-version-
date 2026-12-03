@@ -66,11 +66,17 @@ def patient_module_history(patient_id: str, module: str, db: Session = Depends(g
             bills_sec = _section(
                 cursor,
                 "Bills & Payments",
-                ["Date", "Invoice", "Paid For", "Mode", "Total", "Paid", "Refunded", "Due", "Receipt", "Status"],
+                ["Date", "Invoice", "Paid For", "Mode", "Payer", "Total", "Paid", "Refunded", "Due", "Receipt", "Status"],
                 f"""SELECT i.created_at,
                            i.invoice_no,
                            {paid_for_expr},
                            COALESCE(pay.modes, NULLIF(i.payment_mode, ''), '—'),
+                           CASE
+                               WHEN LOWER(COALESCE(pay.modes, i.payment_mode, '')) LIKE '%insurance%'
+                                    OR EXISTS (SELECT 1 FROM insurance_claims ic WHERE ic.invoice_id = i.id)
+                               THEN 'Insurance'
+                               ELSE 'Self'
+                           END,
                            i.total_amount,
                            COALESCE(pay.net_paid, i.paid_amount),
                            COALESCE(i.refunded_amount, 0),

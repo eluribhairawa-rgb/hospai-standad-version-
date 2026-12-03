@@ -22,7 +22,7 @@ type RevenueBreakdown = {
 };
 type RevenueDrill = {
   category: string; label: string; total: number;
-  entries: { at: string | null; patient_id?: string | null; patient_name: string; reference?: string | null; amount: number; mode?: string | null }[];
+  entries: { at: string | null; patient_id?: string | null; patient_name: string; reference?: string | null; amount: number; mode?: string | null; payer?: string | null }[];
 };
 
 type PaymentModeDrill = {
@@ -41,6 +41,7 @@ type PaymentModeDrill = {
     reference?: string | null;
     amount: number;
     mode?: string | null;
+    payer?: string | null;
     category?: string;
   }[];
 };
@@ -1028,88 +1029,115 @@ function ExecutiveDashboard({
       {/* Row 3: Revenue Snapshot | Payment Summary */}
       <div className="hosp-row-4col">
         {/* Revenue Snapshot */}
-        <Card className="panel hosp-section-card">
-          <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <Card className="panel hosp-section-card hosp-financial-card">
+          <CardHeader className="hosp-financial-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <CardTitle>Revenue Snapshot (Today)</CardTitle>
             <button className="hosp-view-all" onClick={() => setRevenuePopup("today")}>View All</button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="hosp-financial-card-content">
             <div className="hosp-rev-list">
-              {revenueSnapshotData.map((row) => (
-                <button
-                  key={row.label}
-                  type="button"
-                  className="hosp-rev-row hosp-table-click"
-                  onClick={() => {
-                    if (row.label.includes("Pending")) {
-                      openPayDuesModal();
-                    } else if (row.label.includes("Pharmacy")) {
-                      setRevenuePopup("pharmacy");
-                    } else if (row.label.includes("Lab")) {
-                      setRevenuePopup("lab");
-                    } else if (row.label.includes("Monthly")) {
-                      setRevenuePopup("monthly");
-                    } else if (row.label.includes("Doctor")) {
-                      go("accounts-doctor-payouts");
-                    } else {
-                      setRevenuePopup("today");
-                    }
-                  }}
-                  title={`Click to view ${row.label} details`}
-                >
-                  <span className="hosp-rev-icon">{row.icon}</span>
-                  <span className="hosp-rev-label">{row.label}</span>
-                  <span className="hosp-rev-value">{formatCurrency(row.value)}</span>
-                </button>
-              ))}
+              {revenueSnapshotData.map((row) => {
+                const iconEl = row.label.includes("Pharmacy") ? (
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" /><path d="m8.5 8.5 7 7" /></svg>
+                ) : row.label.includes("Lab") ? (
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1E4E79" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3v5l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-3.5L14 8V3" /><path d="M8.5 13h7" /></svg>
+                ) : row.label.includes("Monthly") ? (
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1E4E79" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4" /><path d="M8 2v4" /><path d="M3 10h18" /></svg>
+                ) : row.label.includes("Pending") ? (
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#B45309" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>
+                ) : row.label.includes("Doctor") ? (
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" /><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" /><circle cx="20" cy="10" r="2" /></svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M8 7h8" /><path d="M8 11h8" /><path d="M8 15h5" /></svg>
+                );
+                return (
+                  <button
+                    key={row.label}
+                    type="button"
+                    className="hosp-rev-row hosp-table-click"
+                    onClick={() => {
+                      if (row.label.includes("Pending")) {
+                        openPayDuesModal();
+                      } else if (row.label.includes("Pharmacy")) {
+                        setRevenuePopup("pharmacy");
+                      } else if (row.label.includes("Lab")) {
+                        setRevenuePopup("lab");
+                      } else if (row.label.includes("Monthly")) {
+                        setRevenuePopup("monthly");
+                      } else if (row.label.includes("Doctor")) {
+                        go("accounts-doctor-payouts");
+                      } else {
+                        setRevenuePopup("today");
+                      }
+                    }}
+                    title={`Click to view ${row.label} details`}
+                  >
+                    <span className="hosp-rev-icon">{iconEl}</span>
+                    <span className="hosp-rev-label">{row.label}</span>
+                    <span className="hosp-rev-value">{formatCurrency(row.value)}</span>
+                  </button>
+                );
+              })}
             </div>
-            <button
-              type="button"
-              className="hosp-rev-total-row hosp-table-click"
-              style={{ width: "100%", background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
-              onClick={() => setRevenuePopup("monthly")}
-              title="Click to view monthly revenue details"
-            >
-              <span>Total Revenue</span>
-              <span>{formatCurrency(monthlyRevenue)}</span>
-            </button>
-            <button
-              type="button"
-              className="hosp-rev-due-row hosp-table-click hosp-clickable-due-btn"
-              onClick={openPayDuesModal}
-              title="Click on outstanding amount to pay dues"
-              aria-label="Pay outstanding amount"
-            >
-              <span className="hosp-rev-due-label-group">
-                <span>Outstanding Amount</span>
-                <span className="hosp-pay-pill">Pay Dues ›</span>
-              </span>
-              <span style={{ color: "#dc2626", fontWeight: 800 }}>{formatCurrency(dueRevenue)}</span>
-            </button>
+            <div className="hosp-rev-footer">
+              <button
+                type="button"
+                className="hosp-rev-total-row hosp-table-click"
+                style={{ width: "100%", background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
+                onClick={() => setRevenuePopup("monthly")}
+                title="Click to view monthly revenue details"
+              >
+                <span>Total Revenue</span>
+                <span>{formatCurrency(monthlyRevenue)}</span>
+              </button>
+              <button
+                type="button"
+                className="hosp-rev-due-row hosp-table-click hosp-clickable-due-btn"
+                onClick={openPayDuesModal}
+                title="Click on outstanding amount to pay dues"
+                aria-label="Pay outstanding amount"
+              >
+                <span className="hosp-rev-due-label-group">
+                  <span>Outstanding Amount</span>
+                  <span className="hosp-pay-pill">Pay Dues &rsaquo;</span>
+                </span>
+                <span className="hosp-rev-due-amount">{formatCurrency(dueRevenue)}</span>
+              </button>
+            </div>
           </CardContent>
         </Card>
 
         {/* Payment Summary */}
-        <Card className="panel hosp-section-card">
-          <CardHeader style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <Card className="panel hosp-section-card hosp-financial-card">
+          <CardHeader className="hosp-financial-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <CardTitle>Payment Summary (Today)</CardTitle>
             <button className="hosp-view-all" onClick={() => openPaymentModeModal("All")}>View Details</button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="hosp-financial-card-content">
             <div className="hosp-pay-list">
-              {paymentSummaryRows.map((row) => (
-                <button
-                  key={row.label}
-                  type="button"
-                  className="hosp-pay-row hosp-table-click"
-                  onClick={() => openPaymentModeModal(row.label)}
-                  title={`Click to view ${row.label} collection details`}
-                >
-                  <span className="hosp-pay-icon">💳</span>
-                  <span className="hosp-pay-label">{row.label}</span>
-                  <span className="hosp-pay-value">{formatCurrency(row.count)}</span>
-                </button>
-              ))}
+              {paymentSummaryRows.map((row) => {
+                const mode = (row.label || "").toLowerCase();
+                const modeIcon = mode.includes("card") ? (
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1E4E79" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+                ) : mode.includes("upi") ? (
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><path d="M14 14h3v3h-3z" /><path d="M17 17h4v4h-4z" /><path d="M14 21h3" /></svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01" /><path d="M18 12h.01" /></svg>
+                );
+                return (
+                  <button
+                    key={row.label}
+                    type="button"
+                    className="hosp-pay-row hosp-table-click"
+                    onClick={() => openPaymentModeModal(row.label)}
+                    title={`Click to view ${row.label} collection details`}
+                  >
+                    <span className="hosp-pay-icon-box">{modeIcon}</span>
+                    <span className="hosp-pay-label">{row.label}</span>
+                    <span className="hosp-pay-value">{formatCurrency(row.count)}</span>
+                  </button>
+                );
+              })}
             </div>
             <button
               type="button"
@@ -1119,7 +1147,7 @@ function ExecutiveDashboard({
               title="Click to view all collections details"
             >
               <span>Total Collected</span>
-              <span style={{ color: "#0891b2", fontWeight: 700 }}>{formatCurrency(paymentSummaryTotal)}</span>
+              <span className="hosp-pay-total-amount">{formatCurrency(paymentSummaryTotal)}</span>
             </button>
           </CardContent>
         </Card>
@@ -1166,7 +1194,7 @@ function ExecutiveDashboard({
             </div>
             <div style={{ maxHeight: 340, overflowY: "auto" }}>
               <table className="hosp-revenue-drill-table">
-                <thead><tr><th>Date &amp; time</th><th>Patient</th><th>UHID</th><th>Bill / item</th><th>Mode</th><th style={{ textAlign: "right" }}>Amount</th></tr></thead>
+                <thead><tr><th>Date &amp; time</th><th>Patient</th><th>UHID</th><th>Bill / item</th><th>Mode</th><th>Payer</th><th style={{ textAlign: "right" }}>Amount</th></tr></thead>
                 <tbody>
                   {revenueDrill.entries.map((e, i) => (
                     <tr key={`${e.reference}-${i}`}>
@@ -1175,6 +1203,7 @@ function ExecutiveDashboard({
                       <td>{e.patient_id || "-"}</td>
                       <td>{e.reference || "-"}</td>
                       <td>{e.mode || "-"}</td>
+                      <td>{e.payer || (String(e.mode || "").toLowerCase() === "insurance" ? "Insurance" : "Self")}</td>
                       <td style={{ textAlign: "right" }}>{formatCurrency(e.amount)}</td>
                     </tr>
                   ))}
@@ -1211,7 +1240,7 @@ function ExecutiveDashboard({
               Open Lab & Diagnostics Overview
             </Button>
           )}
-          <Button onClick={downloadRevenuePopupPdf}>Download PDF</Button>
+          <Button variant="primary" onClick={downloadRevenuePopupPdf}>Download PDF</Button>
         </div>
       </Modal>
 
@@ -1281,6 +1310,7 @@ function ExecutiveDashboard({
                     <th>Bill / Reference</th>
                     <th>Module</th>
                     <th>Payment Method</th>
+                    <th>Payer</th>
                     <th style={{ textAlign: "right" }}>Amount</th>
                   </tr>
                 </thead>
@@ -1321,12 +1351,13 @@ function ExecutiveDashboard({
                           {e.mode || "CASH"}
                         </span>
                       </td>
+                      <td>{e.payer || (String(e.mode || "").toLowerCase() === "insurance" ? "Insurance" : "Self")}</td>
                       <td style={{ textAlign: "right", fontWeight: 700 }}>{formatCurrency(e.amount)}</td>
                     </tr>
                   ))}
                   {(!paymentModeData?.entries || paymentModeData.entries.length === 0) && (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: "center", color: "#64748b", padding: "24px" }}>
+                      <td colSpan={8} style={{ textAlign: "center", color: "#64748b", padding: "24px" }}>
                         No collection records found for {paymentModeData?.label || paymentModePopup}.
                       </td>
                     </tr>
@@ -1339,7 +1370,7 @@ function ExecutiveDashboard({
 
         <div className="hosp-revenue-pop-actions">
           <Button variant="ghost" onClick={() => { setPaymentModePopup(null); setPaymentModeData(null); }}>Close</Button>
-          <Button onClick={() => go("billing-module-collections")}>Open Billing Collections</Button>
+          <Button variant="primary" onClick={() => go("billing-module-collections")}>Open Billing Collections</Button>
         </div>
       </Modal>
 
@@ -1580,7 +1611,7 @@ function ExecutiveDashboard({
 
         <div className="hosp-revenue-pop-actions" style={{ display: "flex", justifyContent: "space-between", marginTop: "14px" }}>
           <Button variant="ghost" onClick={() => setBedOccupancyModalOpen(false)}>Close</Button>
-          <Button onClick={() => { setBedOccupancyModalOpen(false); go("bed-management"); }}>Open Bed Management</Button>
+          <Button variant="primary" onClick={() => { setBedOccupancyModalOpen(false); go("bed-management"); }}>Open Bed Management</Button>
         </div>
       </Modal>
 

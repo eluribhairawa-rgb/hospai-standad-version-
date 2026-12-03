@@ -24,13 +24,19 @@ const sizeClassMap: Record<ButtonSize, string> = {
   lg: "ui-button-lg",
 };
 
-export default function Button({ children, variant = "secondary", size = "default", className, ...props }: Props) {
+export default function Button({ children, variant, size = "default", className, style, ...props }: Props) {
+  const hasPrimaryClass = typeof className === "string" && /\bprimary\b/.test(className);
+  const bg = String(style?.background || style?.backgroundColor || "").trim().toLowerCase();
+  const hasDarkBg = bg === "#1b3b5a" || bg === "#143554" || bg === "#0f1d2e" || bg === "#1e4e79";
+  const resolvedVariant: ButtonVariant = variant ?? (hasPrimaryClass || (hasDarkBg && !style?.color) ? "primary" : "secondary");
+
   return (
     <button
       {...props}
+      style={style}
       className={cn(
         "ui-button",
-        variantClassMap[variant],
+        variantClassMap[resolvedVariant],
         sizeClassMap[size],
         className,
       )}

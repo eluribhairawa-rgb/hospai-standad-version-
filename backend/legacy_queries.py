@@ -6142,8 +6142,11 @@ def create_pharmacy_supplier(db, data):
         cursor = conn.cursor()
         cursor.execute(
             """
-            INSERT INTO pharmacy_suppliers (supplier_name, contact_person, phone, status, phone_country_code)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO pharmacy_suppliers (
+                supplier_name, contact_person, phone, status, phone_country_code,
+                email, gst_number, drug_license_no, address
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 data["supplier_name"],
@@ -6151,6 +6154,10 @@ def create_pharmacy_supplier(db, data):
                 data.get("phone"),
                 data.get("status", "active"),
                 data.get("phone_country_code"),
+                data.get("email"),
+                data.get("gst_number"),
+                data.get("drug_license_no"),
+                data.get("address"),
             ),
         )
         supplier_id = cursor.lastrowid
@@ -6177,7 +6184,8 @@ def update_pharmacy_supplier(db, supplier_id, data):
         cursor.execute(
             """
             UPDATE pharmacy_suppliers
-            SET supplier_name = ?, contact_person = ?, phone = ?, status = ?, phone_country_code = ?
+            SET supplier_name = ?, contact_person = ?, phone = ?, status = ?, phone_country_code = ?,
+                email = ?, gst_number = ?, drug_license_no = ?, address = ?
             WHERE id = ?
             """,
             (
@@ -6186,6 +6194,10 @@ def update_pharmacy_supplier(db, supplier_id, data):
                 data.get("phone", existing["phone"]),
                 data.get("status", existing["status"]),
                 data.get("phone_country_code", existing.get("phone_country_code")),
+                data.get("email", existing.get("email")),
+                data.get("gst_number", existing.get("gst_number")),
+                data.get("drug_license_no", existing.get("drug_license_no")),
+                data.get("address", existing.get("address")),
                 supplier_id,
             ),
         )
@@ -6759,6 +6771,30 @@ def deduct_deferred_insurance_stock(cursor, invoice_id, username):
             remaining -= take
 
 
+def _resolve_units_per_strip(batch_row, requested_pack=None):
+    try:
+        req = int(requested_pack or 0)
+        if req > 0:
+            return req
+    except (TypeError, ValueError):
+        pass
+    try:
+        stored = int(batch_row.get("units_per_strip") or 0)
+        if stored > 0:
+            return stored
+    except (TypeError, ValueError):
+        pass
+    pack_size = str(batch_row.get("pack_size") or "").strip()
+    if pack_size:
+        x_match = re.search(r"x\s*(\d+)", pack_size, re.IGNORECASE)
+        if x_match and int(x_match.group(1)) > 0:
+            return int(x_match.group(1))
+        n_match = re.search(r"(\d+)", pack_size)
+        if n_match and int(n_match.group(1)) > 0:
+            return int(n_match.group(1))
+    return 10
+
+
 def create_pharmacy_dispense(db, data, username):
     """Atomic: FEFO batch selection + stock decrement + sale record(s) +
     linked invoice (+ draft insurance claim when billed via insurance), all
@@ -6872,6 +6908,8 @@ def create_pharmacy_dispense(db, data, username):
         for line in items:
             medicine_name = line["medicine_name"]
             qty_needed = int(line["quantity"])
+            sell_unit = str(line.get("sell_unit") or "").strip().lower()
+            requested_pack = line.get("units_per_pack")
 
             if indent_id:
                 indent_item_id = line.get("indent_item_id")
@@ -6897,8 +6935,17 @@ def create_pharmacy_dispense(db, data, username):
             if requested_batch_id:
                 cursor.execute(
                     """
-                    SELECT id, qty_available, unit_price, stock_source, batch_status, expiry_date
-                    FROM pharmacy_inventory WHERE id = ? FOR UPDATE
+                    SELECT pi.id, pi.qty_available, COALESCE(pi.loose_units, 0) AS loose_units,
+                           COALESCE(pi.units_per_strip, 0) AS units_per_strip,
+                           COALESCE(NULLIF(pi.unit_type, ''), NULLIF(m.unit, ''), NULLIF(m.dosage_form, ''), NULLIF(m.category, ''), 'Tablet') AS effective_unit_type,
+                           COALESCE((SELECT gri.pack_size FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), '') AS pack_size,
+                           pi.unit_price, pi.stock_source, pi.batch_status, pi.expiry_date
+                    FROM pharmacy_inventory pi
+                    LEFT JOIN medicines m ON m.id = COALESCE(
+                        pi.medicine_id,
+                        (SELECT m2.id FROM medicines m2 WHERE LOWER(m2.name) = LOWER(pi.medicine_name) ORDER BY m2.id DESC LIMIT 1)
+                    )
+                    WHERE pi.id = ? FOR UPDATE OF pi
                     """,
                     (requested_batch_id,),
                 )
@@ -6906,7 +6953,7 @@ def create_pharmacy_dispense(db, data, username):
                 eligible = (
                     batch
                     and batch["batch_status"] == "available"
-                    and batch["qty_available"] > 0
+                    and (int(batch["qty_available"] or 0) > 0 or int(batch["loose_units"] or 0) > 0)
                     and (not batch["expiry_date"] or str(batch["expiry_date"]) > str(datetime.now().date()))
                 )
                 candidate_batches = [batch] if eligible else []
@@ -6916,13 +6963,21 @@ def create_pharmacy_dispense(db, data, username):
                 # is no source pool to scope this to.
                 cursor.execute(
                     """
-                    SELECT id, qty_available, unit_price, stock_source, batch_status, expiry_date
-                    FROM pharmacy_inventory
-                    WHERE medicine_name = ? AND batch_status = 'available'
-                      AND qty_available > 0
-                      AND (expiry_date IS NULL OR expiry_date > CURRENT_DATE)
-                    ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC, id ASC
-                    FOR UPDATE
+                    SELECT pi.id, pi.qty_available, COALESCE(pi.loose_units, 0) AS loose_units,
+                           COALESCE(pi.units_per_strip, 0) AS units_per_strip,
+                           COALESCE(NULLIF(pi.unit_type, ''), NULLIF(m.unit, ''), NULLIF(m.dosage_form, ''), NULLIF(m.category, ''), 'Tablet') AS effective_unit_type,
+                           COALESCE((SELECT gri.pack_size FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), '') AS pack_size,
+                           pi.unit_price, pi.stock_source, pi.batch_status, pi.expiry_date
+                    FROM pharmacy_inventory pi
+                    LEFT JOIN medicines m ON m.id = COALESCE(
+                        pi.medicine_id,
+                        (SELECT m2.id FROM medicines m2 WHERE LOWER(m2.name) = LOWER(pi.medicine_name) ORDER BY m2.id DESC LIMIT 1)
+                    )
+                    WHERE pi.medicine_name = ? AND pi.batch_status = 'available'
+                      AND (pi.qty_available > 0 OR COALESCE(pi.loose_units, 0) > 0)
+                      AND (pi.expiry_date IS NULL OR pi.expiry_date > CURRENT_DATE)
+                    ORDER BY CASE WHEN pi.expiry_date IS NULL THEN 1 ELSE 0 END, pi.expiry_date ASC, pi.id ASC
+                    FOR UPDATE OF pi
                     """,
                     (medicine_name,),
                 )
@@ -6937,25 +6992,80 @@ def create_pharmacy_dispense(db, data, username):
             for batch in candidate_batches:
                 if remaining <= 0:
                     break
-                available = int(batch["qty_available"] or 0)
-                if defer_stock:
-                    held = min(reserved_left, available)
-                    reserved_left -= held
-                    available -= held
-                take = min(available, remaining)
-                if take <= 0:
-                    continue
-                if defer_stock:
-                    # Availability check only; inventory is deducted on claim settlement.
-                    deferred_in_request[medicine_name] = deferred_in_request.get(medicine_name, 0) + take
+                batch_unit = str(batch.get("effective_unit_type") or "Tablet").strip().lower()
+                is_strip_to_tablet = batch_unit == "strip" and sell_unit == "tablet"
+                is_tablet_to_strip = batch_unit == "tablet" and sell_unit == "strip"
+                pack = _resolve_units_per_strip(batch, requested_pack)
+
+                if is_strip_to_tablet:
+                    available_strips = int(batch["qty_available"] or 0)
+                    available_loose = int(batch["loose_units"] or 0)
+                    available_tablets = available_strips * pack + available_loose
+                    if defer_stock:
+                        held = min(reserved_left, available_tablets)
+                        reserved_left -= held
+                        available_tablets -= held
+                    take = min(available_tablets, remaining)
+                    if take <= 0:
+                        continue
+                    if defer_stock:
+                        deferred_in_request[medicine_name] = deferred_in_request.get(medicine_name, 0) + take
+                    else:
+                        new_total_tablets = available_tablets - take
+                        new_strips = new_total_tablets // pack
+                        new_loose = new_total_tablets % pack
+                        cursor.execute(
+                            """
+                            UPDATE pharmacy_inventory
+                            SET qty_available = ?, quantity = ?, loose_units = ?,
+                                units_per_strip = CASE WHEN COALESCE(units_per_strip, 0) <= 0 THEN ? ELSE units_per_strip END
+                            WHERE id = ?
+                            """,
+                            (new_strips, new_strips, new_loose, pack, batch["id"]),
+                        )
+                        line_movements.append((batch["id"], take, batch["stock_source"] or stock_source))
+                    remaining -= take
+                elif is_tablet_to_strip:
+                    available = int(batch["qty_available"] or 0)
+                    if defer_stock:
+                        held = min(reserved_left, available)
+                        reserved_left -= held
+                        available -= held
+                    max_strips = available // pack
+                    take_strips = min(max_strips, remaining)
+                    if take_strips <= 0:
+                        continue
+                    take_tablets = take_strips * pack
+                    if defer_stock:
+                        deferred_in_request[medicine_name] = deferred_in_request.get(medicine_name, 0) + take_tablets
+                    else:
+                        new_avail = available - take_tablets
+                        cursor.execute(
+                            "UPDATE pharmacy_inventory SET qty_available = ?, quantity = ? WHERE id = ?",
+                            (new_avail, new_avail, batch["id"]),
+                        )
+                        line_movements.append((batch["id"], take_tablets, batch["stock_source"] or stock_source))
+                    remaining -= take_strips
                 else:
-                    new_avail = available - take
-                    cursor.execute(
-                        "UPDATE pharmacy_inventory SET qty_available = ?, quantity = ? WHERE id = ?",
-                        (new_avail, new_avail, batch["id"]),
-                    )
-                    line_movements.append((batch["id"], take, batch["stock_source"] or stock_source))
-                remaining -= take
+                    available = int(batch["qty_available"] or 0)
+                    if defer_stock:
+                        held = min(reserved_left, available)
+                        reserved_left -= held
+                        available -= held
+                    take = min(available, remaining)
+                    if take <= 0:
+                        continue
+                    if defer_stock:
+                        # Availability check only; inventory is deducted on claim settlement.
+                        deferred_in_request[medicine_name] = deferred_in_request.get(medicine_name, 0) + take
+                    else:
+                        new_avail = available - take
+                        cursor.execute(
+                            "UPDATE pharmacy_inventory SET qty_available = ?, quantity = ? WHERE id = ?",
+                            (new_avail, new_avail, batch["id"]),
+                        )
+                        line_movements.append((batch["id"], take, batch["stock_source"] or stock_source))
+                    remaining -= take
                 if unit_price == 0:
                     unit_price = float(batch["unit_price"] or 0)
 
