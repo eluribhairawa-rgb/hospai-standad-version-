@@ -456,7 +456,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
         <div className="pharmacy-breadcrumb" style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.875rem", color: "#64748b" }}>
           <span style={{ cursor: "pointer", color: "#3b82f6", fontWeight: 600 }} onClick={() => window.history.back()}>HospAI</span>
           <span>/</span>
-          <span style={{ cursor: "pointer", color: "#00828a", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
+          <span style={{ cursor: "pointer", color: "#1B3B5A", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
           <span>/</span>
           <span style={{ color: "#0f172a", fontWeight: 700 }}>Inventory / Stock</span>
         </div>
@@ -465,7 +465,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
           <Button
             type="button"
             className="primary"
-            style={{ background: "#00828a", borderColor: "#00828a" }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
             onClick={() => {
               if (stock.length > 0) setAdjBatchId(stock[0].id);
               setAdjustmentModalOpen(true);
@@ -497,8 +497,8 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               padding: "0.6rem 0.2rem",
               background: "transparent",
               border: "none",
-              borderBottom: activeTab === tab.id ? "3px solid #00828a" : "3px solid transparent",
-              color: activeTab === tab.id ? "#00828a" : "#64748b",
+              borderBottom: activeTab === tab.id ? "3px solid #1B3B5A" : "3px solid transparent",
+              color: activeTab === tab.id ? "#1B3B5A" : "#64748b",
               fontWeight: activeTab === tab.id ? 800 : 600,
               fontSize: "0.9rem",
               cursor: "pointer",
@@ -568,7 +568,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                       <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700, color: m.returned_pending ? "#b45309" : "#94a3b8" }}>
                         {m.returned_pending || "-"}
                       </td>
-                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "right", fontWeight: 600, color: "#00828a" }}>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "right", fontWeight: 600, color: "#1B3B5A" }}>
                         ₹{m.total_val.toFixed(2)}
                       </td>
                       <td style={{ padding: "0.6rem 0.75rem", color: "#64748b" }}>
@@ -717,7 +717,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                     <tr key={b.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={{ padding: "0.5rem 0.75rem", fontWeight: 600 }}>{b.medicine_name}</td>
                       <td style={{ padding: "0.5rem 0.75rem", color: "#475569" }}>{b.unit_type || "-"}</td>
-                      <td style={{ padding: "0.5rem 0.75rem", fontWeight: 700, color: "#00828a" }}>{b.batch_no}</td>
+                      <td style={{ padding: "0.5rem 0.75rem", fontWeight: 700, color: "#1B3B5A" }}>{b.batch_no}</td>
                       <td style={{ padding: "0.5rem 0.75rem", color: "#64748b" }}>{b.mfg_date || "-"}</td>
                       <td style={{ padding: "0.5rem 0.75rem", fontWeight: isExpired ? 700 : 500, color: isExpired ? "#dc2626" : "#334155" }}>
                         {b.expiry_date || "-"}
@@ -729,7 +729,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                       </td>
                       <td style={{ padding: "0.5rem 0.75rem" }}>
                         {b.supplier_phone ? (
-                          <a href={`tel:${b.supplier_phone}`} style={{ color: "#00828a", textDecoration: "none", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                          <a href={`tel:${b.supplier_phone}`} style={{ color: "#1B3B5A", textDecoration: "none", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "4px" }}>
                             <span>📞</span> {b.supplier_phone}
                           </a>
                         ) : (
@@ -834,7 +834,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
             <Button
               type="button"
               className="primary"
-              style={{ background: "#00828a", borderColor: "#00828a" }}
+              style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
               onClick={() => onNavigate("pharmacy-purchases")}
             >
               + Create Purchase Request
@@ -877,7 +877,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                           <a
                             href={`tel:${item.supplier_phone}`}
                             style={{
-                              color: "#00828a",
+                              color: "#1B3B5A",
                               textDecoration: "none",
                               fontWeight: 600,
                               display: "inline-flex",
@@ -1034,7 +1034,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   <Button
                     type="button"
                     className="primary"
-                    style={{ background: "#00828a", borderColor: "#00828a" }}
+                    style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
                     disabled={submittingAdj}
                     onClick={handleExecutePhysicalCount}
                   >
@@ -1089,7 +1089,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
           <Button
             type="button"
             className="primary"
-            style={{ background: "#00828a", borderColor: "#00828a" }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
             onClick={() => setNotice({ type: "info", message: "Internal transfer request initiated." })}
           >
             Initiate Transfer
@@ -1216,7 +1216,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               <Button
                 type="button"
                 className="primary"
-                style={{ background: "#00828a", borderColor: "#00828a" }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
                 disabled={submittingAdj || !adjBatchId}
                 onClick={handleExecuteAdjustment}
               >

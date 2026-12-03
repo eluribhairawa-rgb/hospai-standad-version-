@@ -227,7 +227,7 @@ export type BarPoint = {
 export function BarChart({
   data,
   height = 150,
-  barColor = "#00828a",
+  barColor = "#1B3B5A",
   formatValue = (v: number) => String(Math.round(v)),
   onSelect,
 }: {
@@ -294,7 +294,7 @@ export function HorizontalBar({
   label,
   value,
   max,
-  color = "#00828a",
+  color = "#1B3B5A",
   valueLabel,
   style,
   onClick,

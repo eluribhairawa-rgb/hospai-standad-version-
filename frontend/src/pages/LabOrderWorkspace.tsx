@@ -413,7 +413,7 @@ export default function LabOrderWorkspace({ serviceType, setNotice, onOrderSaved
                     <button
                       type="button"
                       onClick={() => setLabManagerOpen(true)}
-                      style={{ background: "none", border: "none", color: "#00828a", fontWeight: 700, fontSize: "12px", cursor: "pointer", padding: 0 }}
+                      style={{ background: "none", border: "none", color: "#1B3B5A", fontWeight: 700, fontSize: "12px", cursor: "pointer", padding: 0 }}
                     >
                       + Add / Manage
                     </button>

@@ -1356,7 +1356,7 @@ export function SurveyReportsPanel({ setNotice }: { setNotice: SetNotice }) {
                     {rows.map((r) => (
                       <div key={r.response_id} style={{ border: "1px solid #e2e8f0", borderRadius: "10px", padding: "10px 12px", fontSize: "12.5px" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center" }}>
-                          <strong style={{ color: "#1e293b" }}>{r.patient_name} <span style={{ color: "#00828a", fontWeight: 600 }}>{r.patient_id}</span></strong>
+                          <strong style={{ color: "#1e293b" }}>{r.patient_name} <span style={{ color: "#1B3B5A", fontWeight: 600 }}>{r.patient_id}</span></strong>
                           <Stars value={r.overall_rating} size={14} />
                         </div>
                         <div style={{ color: "#64748b", fontSize: "11.5px", margin: "2px 0 4px" }}>{fmtDateTime(r.submitted_at)} · {r.template_name}{r.doctor_name ? ` · ${r.doctor_name}` : ""}{r.phone ? ` · ${r.phone}` : ""}</div>

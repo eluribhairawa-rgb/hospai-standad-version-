@@ -961,14 +961,14 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     }
     const tokenPart = bookedAppointment?.tokenNo || target.tokenNo;
     const slipHtml = `
-      <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 20px auto; padding: 24px; border: 2px solid #00828a; border-radius: 8px;">
-        <div style="text-align: center; border-bottom: 2px solid #00828a; padding-bottom: 12px; margin-bottom: 16px;">
+      <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 20px auto; padding: 24px; border: 2px solid #1B3B5A; border-radius: 8px;">
+        <div style="text-align: center; border-bottom: 2px solid #1B3B5A; padding-bottom: 12px; margin-bottom: 16px;">
           <h2 style="margin: 0; color: #16324a;">${escapeBrandText(brandTitle())}</h2>
           <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Patient Registration & Token Slip</div>
         </div>
         <div style="font-size: 13px; line-height: 1.8; color: #1e293b; margin-bottom: 16px;">
           <div style="background: #f0fdfa; border: 1px solid #ccfbf1; padding: 8px 12px; border-radius: 6px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
-            <strong>UHID:</strong> <span style="font-size: 16px; font-weight: 800; color: #00828a; font-family: monospace;">${target.patientId}</span>
+            <strong>UHID:</strong> <span style="font-size: 16px; font-weight: 800; color: #1B3B5A; font-family: monospace;">${target.patientId}</span>
           </div>
           ${tokenPart ? `
           <div style="background: #eff6ff; border: 1px solid #bfdbfe; padding: 8px 12px; border-radius: 6px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
@@ -980,7 +980,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           <div><strong>Age / Gender:</strong> ${target.age || "-"} / ${target.gender || "-"}</div>
           <div><strong>Mobile:</strong> ${target.phone || "-"}</div>
           <div><strong>Address:</strong> ${target.address || "-"}</div>
-          <div><strong>Visit Type:</strong> <span style="color: #00828a; font-weight: 700;">${target.visitType}</span></div>
+          <div><strong>Visit Type:</strong> <span style="color: #1B3B5A; font-weight: 700;">${target.visitType}</span></div>
           ${target.visitType === "OP" || target.visitType === "IP" ? `
             <div><strong>Department:</strong> ${target.department || selectedDepartment}</div>
             <div><strong>Consulting Doctor:</strong> ${target.doctor || selectedDoctor}</div>
@@ -993,9 +993,9 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           const val = (x?: string) => (x && String(x).trim() ? escapeBrandText(String(x).trim()) : "—");
           return `
         <div style="font-size: 12.5px; color: #1e293b; margin-bottom: 14px; border: 1px solid #ccfbf1; border-radius: 6px; padding: 8px 12px;">
-          <div style="font-size: 11px; font-weight: 700; color: #00828a; letter-spacing: 0.5px; margin-bottom: 4px;">VITALS</div>
+          <div style="font-size: 11px; font-weight: 700; color: #1B3B5A; letter-spacing: 0.5px; margin-bottom: 4px;">VITALS</div>
           <div>BP: <strong>${val(v.bp)}</strong> mmHg &nbsp; Pulse: <strong>${val(v.pulse)}</strong> bpm &nbsp; Temp: <strong>${val(v.temperature)}</strong> °F &nbsp; Weight: <strong>${val(v.weight)}</strong> kg &nbsp; SpO₂: <strong>${val(v.spo2)}</strong> %</div>
-          <div style="font-size: 11px; font-weight: 700; color: #00828a; letter-spacing: 0.5px; margin: 8px 0 4px;">DIAGNOSIS / CHIEF COMPLAINT</div>
+          <div style="font-size: 11px; font-weight: 700; color: #1B3B5A; letter-spacing: 0.5px; margin: 8px 0 4px;">DIAGNOSIS / CHIEF COMPLAINT</div>
           <div>${cc || "—"}</div>
         </div>`;
         })() : ""}
@@ -1131,11 +1131,11 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
       <div
         style={{
           background: existingPatient ? "#f0fdfa" : "#ffffff",
-          border: existingPatient ? "1.5px solid #00828a" : "1px solid #cbd5e1",
+          border: existingPatient ? "1.5px solid #1B3B5A" : "1px solid #cbd5e1",
           borderRadius: "12px",
           padding: "16px 20px",
           marginBottom: "18px",
-          boxShadow: existingPatient ? "0 4px 12px rgba(0, 130, 138, 0.08)" : "0 1px 3px rgba(0,0,0,0.03)",
+          boxShadow: existingPatient ? "0 4px 12px rgba(27, 59, 90, 0.08)" : "0 1px 3px rgba(0,0,0,0.03)",
         }}
       >
         {existingPatient ? (
@@ -1146,7 +1146,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                   width: "44px",
                   height: "44px",
                   borderRadius: "10px",
-                  background: "#00828a",
+                  background: "#1B3B5A",
                   color: "#ffffff",
                   display: "flex",
                   alignItems: "center",
@@ -1230,7 +1230,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                   (If patient visited earlier for OP or IP, search here to prevent duplicate registration)
                 </span>
               </div>
-              <span style={{ fontSize: "11.5px", color: "#00828a", fontWeight: 600, background: "#f0fdfa", padding: "2px 8px", borderRadius: "6px" }}>
+              <span style={{ fontSize: "11.5px", color: "#1B3B5A", fontWeight: 600, background: "#f0fdfa", padding: "2px 8px", borderRadius: "6px" }}>
                 Auto-fills demographics & preserves UHID
               </span>
             </div>
@@ -1303,7 +1303,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                   height: "40px",
                   padding: "0 20px",
                   borderRadius: "8px",
-                  background: "#00828a",
+                  background: "#1B3B5A",
                   color: "#ffffff",
                   fontWeight: 700,
                   fontSize: "13px",
@@ -1354,7 +1354,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                               {pName}
                             </div>
                             <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                              UHID: <span style={{ fontWeight: 700, color: "#00828a" }}>{p.patient_id}</span> · Mobile: {p.phone || "No phone"} · {p.age ? `${p.age}y` : ""} {p.gender || ""} · {p.address || "No address"}
+                              UHID: <span style={{ fontWeight: 700, color: "#1B3B5A" }}>{p.patient_id}</span> · Mobile: {p.phone || "No phone"} · {p.age ? `${p.age}y` : ""} {p.gender || ""} · {p.address || "No address"}
                             </div>
                           </div>
                           <button
@@ -1363,7 +1363,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                               padding: "4px 12px",
                               fontSize: "12px",
                               fontWeight: 700,
-                              background: "#00828a",
+                              background: "#1B3B5A",
                               color: "#ffffff",
                               border: "none",
                               borderRadius: "6px",
@@ -1389,9 +1389,9 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
       <div
         style={{
           background: patientId
-            ? "linear-gradient(135deg, #00828a 0%, #00565c 100%)"
+            ? "linear-gradient(135deg, #1B3B5A 0%, #00565c 100%)"
             : "linear-gradient(135deg, #f0fdfa 0%, #e6f7f6 100%)",
-          border: patientId ? "1px solid #00565c" : "2px dashed #00828a",
+          border: patientId ? "1px solid #00565c" : "2px dashed #1B3B5A",
           borderRadius: "12px",
           padding: "16px 24px",
           marginBottom: "22px",
@@ -1401,8 +1401,8 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           flexWrap: "wrap",
           gap: "16px",
           boxShadow: patientId
-            ? "0 4px 14px rgba(0, 130, 138, 0.22)"
-            : "0 2px 6px rgba(0, 130, 138, 0.08)",
+            ? "0 4px 14px rgba(27, 59, 90, 0.22)"
+            : "0 2px 6px rgba(27, 59, 90, 0.08)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
@@ -1417,7 +1417,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               justifyContent: "center",
               fontSize: "24px",
               boxShadow: patientId ? "none" : "0 1px 3px rgba(0,0,0,0.06)",
-              color: patientId ? "#ffffff" : "#00828a",
+              color: patientId ? "#ffffff" : "#1B3B5A",
             }}
           >
             🪪
@@ -1429,7 +1429,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                 textTransform: "uppercase",
                 letterSpacing: "0.08em",
                 fontWeight: 800,
-                color: patientId ? "#a7f3d0" : "#00828a",
+                color: patientId ? "#a7f3d0" : "#1B3B5A",
                 marginBottom: "2px",
               }}
             >
@@ -1509,11 +1509,11 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               justifyContent: "space-between",
               padding: "16px 20px",
               borderRadius: "10px",
-              border: visitType === "OP" ? "2px solid #00828a" : "1px solid #e2e8f0",
+              border: visitType === "OP" ? "2px solid #1B3B5A" : "1px solid #e2e8f0",
               background: visitType === "OP" ? "#f0fdf4" : "#ffffff",
               cursor: "pointer",
               transition: "all 0.15s ease",
-              boxShadow: visitType === "OP" ? "0 2px 6px rgba(0,130,138,0.08)" : "0 1px 2px rgba(0,0,0,0.03)",
+              boxShadow: visitType === "OP" ? "0 2px 6px rgba(27, 59, 90,0.08)" : "0 1px 2px rgba(0,0,0,0.03)",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
@@ -1526,7 +1526,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: "#00828a",
+                  color: "#1B3B5A",
                 }}
               >
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1547,7 +1547,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                 width: "18px",
                 height: "18px",
                 borderRadius: "50%",
-                border: visitType === "OP" ? "6px solid #00828a" : "2px solid #cbd5e1",
+                border: visitType === "OP" ? "6px solid #1B3B5A" : "2px solid #cbd5e1",
                 background: "#ffffff",
                 flexShrink: 0,
               }}
@@ -2057,9 +2057,9 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                   height: "42px",
                   padding: "0 14px",
                   borderRadius: "8px",
-                  border: "1.5px solid #00828a",
+                  border: "1.5px solid #1B3B5A",
                   background: "#f0fdfa",
-                  color: "#00828a",
+                  color: "#1B3B5A",
                   fontWeight: 700,
                   fontSize: "13px",
                   whiteSpace: "nowrap",
@@ -2152,7 +2152,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                 fontSize: "14px",
                 fontWeight: 700,
                 borderRadius: "8px",
-                background: patientId ? "#10b981" : "#00828a",
+                background: patientId ? "#10b981" : "#1B3B5A",
                 color: "#ffffff",
                 border: "none",
                 cursor: registering ? "not-allowed" : "pointer",
@@ -2216,16 +2216,16 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           id="section-3-consultation"
           style={{
             background: "#ffffff",
-            border: "2px solid #00828a",
+            border: "2px solid #1B3B5A",
             borderRadius: "12px",
             padding: "24px 28px",
             marginBottom: "24px",
-            boxShadow: "0 2px 8px rgba(0,130,138,0.08)",
+            boxShadow: "0 2px 8px rgba(27, 59, 90,0.08)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <span style={{ width: "36px", height: "36px", borderRadius: "8px", background: "#f0fdfa", color: "#00828a", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <span style={{ width: "36px", height: "36px", borderRadius: "8px", background: "#f0fdfa", color: "#1B3B5A", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
                   <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
@@ -2313,7 +2313,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                     fontSize: "14px",
                     fontWeight: 700,
                     borderRadius: "8px",
-                    background: "#00828a",
+                    background: "#1B3B5A",
                     color: "#ffffff",
                     border: "none",
                     cursor: "pointer",
@@ -2505,7 +2505,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                         border: "1px solid #cbd5e1",
                         fontWeight: 700,
                         fontSize: "14px",
-                        color: "#00828a",
+                        color: "#1B3B5A",
                         width: "100%",
                         boxSizing: "border-box",
                         outline: "none",
@@ -2591,7 +2591,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                 <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "baseline", gap: "14px", flexWrap: "wrap", marginBottom: "16px", fontSize: "13px", color: "#475569", fontWeight: 600 }}>
                   <span>Fee {formatRupees(feeCalc.gross)}</span>
                   {feeCalc.pct > 0 && <span style={{ color: "#b45309" }}>− Discount {feeCalc.pct}% ({formatRupees(feeCalc.discount)})</span>}
-                  <span style={{ fontSize: "15px", fontWeight: 800, color: "#00828a" }}>Amount payable: {formatRupees(feeCalc.net)}</span>
+                  <span style={{ fontSize: "15px", fontWeight: 800, color: "#1B3B5A" }}>Amount payable: {formatRupees(feeCalc.net)}</span>
                 </div>
               )}
 
@@ -2644,7 +2644,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                     fontSize: "14px",
                     fontWeight: 800,
                     borderRadius: "8px",
-                    background: "#00828a",
+                    background: "#1B3B5A",
                     color: "#ffffff",
                     border: "none",
                     cursor: (bookingAppointment || registering) ? "not-allowed" : "pointer",
@@ -2968,7 +2968,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <span style={{ color: "#00828a" }}>
+            <span style={{ color: "#1B3B5A" }}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                 <line x1="16" y1="2" x2="16" y2="6" />
@@ -3017,7 +3017,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                     {r.patientId} • {r.ageGender}
                   </div>
                   {r.doctorName && (
-                    <div style={{ fontSize: "11px", color: "#00828a", fontWeight: 600, marginTop: "2px" }}>
+                    <div style={{ fontSize: "11px", color: "#1B3B5A", fontWeight: 600, marginTop: "2px" }}>
                       {r.doctorName}
                     </div>
                   )}
@@ -3095,7 +3095,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                 type="button"
                 disabled={savingProvider}
                 onClick={() => void handleAddProvider()}
-                style={{ padding: "10px 20px", borderRadius: "8px", border: "none", background: "#00828a", color: "#ffffff", fontWeight: 700, cursor: savingProvider ? "not-allowed" : "pointer" }}
+                style={{ padding: "10px 20px", borderRadius: "8px", border: "none", background: "#1B3B5A", color: "#ffffff", fontWeight: 700, cursor: savingProvider ? "not-allowed" : "pointer" }}
               >
                 {savingProvider ? "Saving..." : "Save Provider"}
               </button>

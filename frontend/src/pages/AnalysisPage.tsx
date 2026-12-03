@@ -26,7 +26,7 @@ const ANALYSIS_TABS: Array<{ id: AnalysisTab; label: string; icon: string }> = [
   { id: "clinical", label: "Clinical & Demographics", icon: "🩺" },
 ];
 
-const PALETTE = ["#00828a", "#2563eb", "#10b981", "#f59e0b", "#dc2626", "#7c3aed", "#0ea5e9", "#64748b"];
+const PALETTE = ["#1B3B5A", "#2563eb", "#10b981", "#f59e0b", "#dc2626", "#7c3aed", "#0ea5e9", "#64748b"];
 
 /** Title-cases a raw backend label ("female", "unknown") for display. */
 function titleCase(label: string): string {
@@ -230,7 +230,7 @@ const PAYMENT_LABELS: Record<string, string> = { cash: "Cash", card: "Card", upi
 
 const periodButtonStyle = (active: boolean): CSSProperties => ({
   padding: "6px 14px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", border: "none",
-  background: active ? "#00828a" : "transparent", color: active ? "#ffffff" : "#475569", borderRadius: 7,
+  background: active ? "#1B3B5A" : "transparent", color: active ? "#ffffff" : "#475569", borderRadius: 7,
 });
 const dateInputStyle: CSSProperties = { height: 34, padding: "0 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, background: "#ffffff" };
 
@@ -281,7 +281,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
   const wardBreakdown = hospitalSummary?.bed_ward_breakdown || [];
 
   const revenueSegments = useMemo(() => [
-    { key: "op", label: "Outpatient (OPD) Consultations", value: opRevenue, color: "#00828a" },
+    { key: "op", label: "Outpatient (OPD) Consultations", value: opRevenue, color: "#1B3B5A" },
     { key: "ip", label: "Inpatient (IPD) Admissions", value: ipRevenue, color: "#f59e0b" },
     { key: "pharmacy", label: "Pharmacy Sales & Ward Indents", value: pharmacyRevenue, color: "#10b981" },
     { key: "lab", label: "Laboratory & Diagnostics", value: labRevenue, color: "#3b82f6" },
@@ -391,14 +391,14 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
           <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "#64748b", fontWeight: 500, marginBottom: "4px" }}>
             <span>Hospital</span>
             <span>/</span>
-            <span style={{ color: "#00828a", fontWeight: 700 }}>Analysis & Intelligence</span>
+            <span style={{ color: "#1B3B5A", fontWeight: 700 }}>Analysis & Intelligence</span>
           </div>
           <h1 style={{ fontSize: "24px", fontWeight: 800, color: "#0f172a", margin: 0 }}>Executive & Departmental Analysis</h1>
           <p style={{ fontSize: "13.5px", color: "#64748b", margin: "4px 0 0" }}>
             Operational, financial and clinical metrics for <strong style={{ color: "#0f172a" }}>{range.label}</strong>, sourced live from the hospital database.
           </p>
         </div>
-        <Button type="button" variant="primary" onClick={printAnalysisReport} style={{ background: "#00828a", borderColor: "#00828a", display: "flex", alignItems: "center", gap: "6px" }}>
+        <Button type="button" variant="primary" onClick={printAnalysisReport} style={{ background: "#1B3B5A", borderColor: "#1B3B5A", display: "flex", alignItems: "center", gap: "6px" }}>
           <span>🖨</span> Export PDF Report
         </Button>
       </div>
@@ -488,8 +488,8 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
             onClick={() => setActiveTab(t.id)}
             style={{
               padding: "10px 20px", fontSize: "13.5px", fontWeight: 700, background: "transparent", border: "none",
-              borderBottom: activeTab === t.id ? "3px solid #00828a" : "3px solid transparent",
-              color: activeTab === t.id ? "#00828a" : "#64748b", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", marginBottom: "-2px",
+              borderBottom: activeTab === t.id ? "3px solid #1B3B5A" : "3px solid transparent",
+              color: activeTab === t.id ? "#1B3B5A" : "#64748b", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", marginBottom: "-2px",
             }}
           >
             <span>{t.icon}</span>
@@ -507,7 +507,7 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
               {trendBars.some((b) => b.value > 0) ? (
                 <BarChart
                   data={trendBars}
-                  barColor="#00828a"
+                  barColor="#1B3B5A"
                   onSelect={(i) => { const b = summary?.registrations.trend[i]; if (b) void showRecords("registrations", `${b.from}|${b.to}`); }}
                 />
               ) : (

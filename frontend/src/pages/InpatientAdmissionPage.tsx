@@ -406,8 +406,8 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
     }
     const rec = admittedRecord;
     const slipHtml = `
-      <div data-hospai-shared-print-shell style="font-family: Arial, sans-serif; max-width: 520px; margin: 20px auto; padding: 24px; border: 2px solid #00828a; border-radius: 10px;">
-        <div style="text-align: center; border-bottom: 2px solid #00828a; padding-bottom: 12px; margin-bottom: 16px;">
+      <div data-hospai-shared-print-shell style="font-family: Arial, sans-serif; max-width: 520px; margin: 20px auto; padding: 24px; border: 2px solid #1B3B5A; border-radius: 10px;">
+        <div style="text-align: center; border-bottom: 2px solid #1B3B5A; padding-bottom: 12px; margin-bottom: 16px;">
           <h2 style="margin: 0; color: #16324a;">${escapeBrandText(brandTitle())}</h2>
           <div style="font-size: 11px; color: #64748b; margin-top: 3px;">Inpatient Admission & Bed Allocation Slip</div>
         </div>
@@ -415,7 +415,7 @@ export default function InpatientAdmissionPage({ setNotice, onNavigate }: Props)
           <div style="background: #f0fdf4; border: 1.5px solid #86efac; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
             <div>
               <div style="font-size: 10.5px; font-weight: 700; color: #15803d; text-transform: uppercase;">PATIENT UHID</div>
-              <strong style="font-size: 17px; color: #00828a; font-family: monospace;">${rec.uhid}</strong>
+              <strong style="font-size: 17px; color: #1B3B5A; font-family: monospace;">${rec.uhid}</strong>
             </div>
             <div style="text-align: right;">
               <div style="font-size: 10.5px; font-weight: 700; color: #15803d; text-transform: uppercase;">ADMISSION #</div>

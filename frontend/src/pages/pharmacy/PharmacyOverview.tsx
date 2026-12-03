@@ -1022,7 +1022,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px" }}>
           <div style={{ padding: "10px 14px", borderRadius: "8px", background: "#f8fafc", border: "1px solid #f1f5f9" }}>
             <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>OP Dispensations</div>
-            <div style={{ fontSize: "1.25rem", fontWeight: 800, color: "#00828a", marginTop: "2px" }}>
+            <div style={{ fontSize: "1.25rem", fontWeight: 800, color: "#1B3B5A", marginTop: "2px" }}>
               {summary?.today_activity?.op_dispensations ?? summary?.opd_prescriptions_count ?? 0}
             </div>
           </div>
@@ -1095,7 +1095,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                     borderRadius: "6px",
                     border: "none",
                     background: chartPeriod === p ? "#ffffff" : "transparent",
-                    color: chartPeriod === p ? "#00828a" : "#64748b",
+                    color: chartPeriod === p ? "#1B3B5A" : "#64748b",
                     fontSize: "11.5px",
                     fontWeight: chartPeriod === p ? 700 : 500,
                     cursor: "pointer",
@@ -1134,7 +1134,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                       background: "#e2e8f0",
                     }}
                   >
-                    <div style={{ height: `${opPct}%`, background: "#00828a" }} title={`OP: ₹${b.op}`} />
+                    <div style={{ height: `${opPct}%`, background: "#1B3B5A" }} title={`OP: ₹${b.op}`} />
                     <div style={{ height: `${ipPct}%`, background: "#0284c7" }} title={`IPD: ₹${b.ip}`} />
                     <div style={{ height: `${erPct}%`, background: "#dc2626" }} title={`Emergency: ₹${b.er}`} />
                   </div>
@@ -1149,7 +1149,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
           {/* Legend */}
           <div style={{ display: "flex", gap: "16px", marginTop: "10px", fontSize: "11.5px", fontWeight: 600 }}>
             <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ width: "10px", height: "10px", borderRadius: "2px", background: "#00828a" }} />
+              <span style={{ width: "10px", height: "10px", borderRadius: "2px", background: "#1B3B5A" }} />
               <span>OP Dispense</span>
             </span>
             <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
@@ -1180,7 +1180,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             <button
               type="button"
               onClick={() => onNavigate("pharmacy-inventory-stock")}
-              style={{ fontSize: "11.5px", color: "#00828a", fontWeight: 700, background: "none", border: "none", cursor: "pointer" }}
+              style={{ fontSize: "11.5px", color: "#1B3B5A", fontWeight: 700, background: "none", border: "none", cursor: "pointer" }}
             >
               View Inventory →
             </button>
@@ -1260,7 +1260,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
           <p style={{ margin: "0 0 14px 0", fontSize: "12px", color: "#64748b" }}>Real split of today's pharmacy sales</p>
           <DonutChart
             data={[
-              { label: "OP Dispense", value: summary?.opd_sales_today ?? 0, color: "#00828a" },
+              { label: "OP Dispense", value: summary?.opd_sales_today ?? 0, color: "#1B3B5A" },
               { label: "IPD Medication", value: summary?.ipd_consumption_today ?? 0, color: "#0284c7" },
               { label: "Emergency / Casualty", value: summary?.emergency_sales_today ?? 0, color: "#dc2626" },
             ]}
@@ -1294,7 +1294,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             <button
               type="button"
               onClick={() => onNavigate("pharmacy-inventory-stock")}
-              style={{ fontSize: "11.5px", color: "#00828a", fontWeight: 700, background: "none", border: "none", cursor: "pointer" }}
+              style={{ fontSize: "11.5px", color: "#1B3B5A", fontWeight: 700, background: "none", border: "none", cursor: "pointer" }}
             >
               View All →
             </button>
@@ -1369,7 +1369,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             <button
               type="button"
               onClick={() => handleOpenNewPr()}
-              style={{ fontSize: "11.5px", color: "#00828a", fontWeight: 700, background: "none", border: "none", cursor: "pointer" }}
+              style={{ fontSize: "11.5px", color: "#1B3B5A", fontWeight: 700, background: "none", border: "none", cursor: "pointer" }}
             >
               New PR →
             </button>
@@ -1478,7 +1478,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                   borderRadius: "6px",
                   border: "none",
                   background: topMedsCount === 5 ? "#ffffff" : "transparent",
-                  color: topMedsCount === 5 ? "#00828a" : "#64748b",
+                  color: topMedsCount === 5 ? "#1B3B5A" : "#64748b",
                   fontSize: "11.5px",
                   fontWeight: topMedsCount === 5 ? 700 : 500,
                   cursor: "pointer",
@@ -1494,7 +1494,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                   borderRadius: "6px",
                   border: "none",
                   background: topMedsCount === 10 ? "#ffffff" : "transparent",
-                  color: topMedsCount === 10 ? "#00828a" : "#64748b",
+                  color: topMedsCount === 10 ? "#1B3B5A" : "#64748b",
                   fontSize: "11.5px",
                   fontWeight: topMedsCount === 10 ? 700 : 500,
                   cursor: "pointer",
@@ -1514,7 +1514,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                   borderRadius: "6px",
                   border: "none",
                   background: topMedsMetric === "qty" ? "#ffffff" : "transparent",
-                  color: topMedsMetric === "qty" ? "#00828a" : "#64748b",
+                  color: topMedsMetric === "qty" ? "#1B3B5A" : "#64748b",
                   fontSize: "11.5px",
                   fontWeight: topMedsMetric === "qty" ? 700 : 500,
                   cursor: "pointer",
@@ -1530,7 +1530,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                   borderRadius: "6px",
                   border: "none",
                   background: topMedsMetric === "value" ? "#ffffff" : "transparent",
-                  color: topMedsMetric === "value" ? "#00828a" : "#64748b",
+                  color: topMedsMetric === "value" ? "#1B3B5A" : "#64748b",
                   fontSize: "11.5px",
                   fontWeight: topMedsMetric === "value" ? 700 : 500,
                   cursor: "pointer",
@@ -1561,14 +1561,14 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                     <span style={{ color: "#94a3b8", marginRight: "8px" }}>#{idx + 1}</span>
                     <span>{m.medicine_name}</span>
                   </td>
-                  <td style={{ padding: "8px 10px", textAlign: "center", fontWeight: 700, color: "#00828a" }}>
+                  <td style={{ padding: "8px 10px", textAlign: "center", fontWeight: 700, color: "#1B3B5A" }}>
                     {m.total_qty} units
                   </td>
                   <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 700, color: "#0f172a" }}>
                     ₹{Number(m.total_amount || 0).toLocaleString("en-IN")}
                   </td>
                   <td style={{ padding: "8px 10px", textAlign: "center", color: "#64748b" }}>
-                    <span style={{ background: "#f0fdfa", color: "#00828a", padding: "2px 6px", borderRadius: "4px", fontSize: "11px", fontWeight: 600 }}>
+                    <span style={{ background: "#f0fdfa", color: "#1B3B5A", padding: "2px 6px", borderRadius: "4px", fontSize: "11px", fontWeight: 600 }}>
                       {m.op_qty || 0}
                     </span>
                   </td>
@@ -1604,7 +1604,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             <p style={{ margin: "2px 0 0 0", fontSize: "11.5px", color: "#64748b" }}>Medicines returned by patients, refunds issued and stock awaiting review</p>
           </div>
           <button type="button" onClick={() => onNavigate("pharmacy-inventory-stock")}
-            style={{ fontSize: "12px", fontWeight: 700, color: "#00828a", background: "none", border: "none", cursor: "pointer" }}>
+            style={{ fontSize: "12px", fontWeight: 700, color: "#1B3B5A", background: "none", border: "none", cursor: "pointer" }}>
             Review in Stock →
           </button>
         </div>
@@ -1658,7 +1658,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                   <td style={{ padding: "8px 10px", color: "#64748b", fontSize: "11.5px" }}>{r.date_time.replace("T", " ")}</td>
                   <td style={{ padding: "8px 10px" }}>
                     <button type="button" onClick={() => void fetchAndPrintCreditNote(r.id).catch((err) => setNotice({ type: "error", message: err instanceof Error ? err.message : "Unable to print credit note." }))}
-                      style={{ fontSize: "11.5px", fontWeight: 700, color: "#00828a", background: "#f0fdfa", border: "1px solid #ccfbf1", borderRadius: "6px", padding: "3px 9px", cursor: "pointer", whiteSpace: "nowrap" }}>
+                      style={{ fontSize: "11.5px", fontWeight: 700, color: "#1B3B5A", background: "#f0fdfa", border: "1px solid #ccfbf1", borderRadius: "6px", padding: "3px 9px", cursor: "pointer", whiteSpace: "nowrap" }}>
                       Credit Note
                     </button>
                   </td>
@@ -1723,7 +1723,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
               }}
               title="Print Recent Pharmacy Operations"
             >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ color: "#00828a" }}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ color: "#1B3B5A" }}>
                 <polyline points="6 9 6 2 18 2 18 9" />
                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
                 <rect x="6" y="14" width="12" height="8" />
@@ -1764,7 +1764,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             <button
               type="button"
               onClick={() => onNavigate("pharmacy-reports")}
-              style={{ fontSize: "11.5px", color: "#00828a", fontWeight: 700, background: "none", border: "none", cursor: "pointer" }}
+              style={{ fontSize: "11.5px", color: "#1B3B5A", fontWeight: 700, background: "none", border: "none", cursor: "pointer" }}
             >
               All Reports →
             </button>
@@ -1792,7 +1792,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             <tbody>
               {(summary?.recent_transactions || []).map((t, idx) => {
                 let badgeBg = "#f0fdfa";
-                let badgeColor = "#00828a";
+                let badgeColor = "#1B3B5A";
                 if (t.type === "IPD Issue") {
                   badgeBg = "#f0f9ff";
                   badgeColor = "#0284c7";
@@ -1890,7 +1890,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                               display: "inline-block",
                               width: "fit-content",
                               fontSize: "10.5px",
-                              color: "#00828a",
+                              color: "#1B3B5A",
                               background: "#f0fdfa",
                               border: "1px solid #ccfbf1",
                               padding: "1px 6px",
@@ -1916,7 +1916,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                           const mine = all.filter((x) => (t.uhid ? x.uhid === t.uhid : x.patient_name === t.patient_name));
                           handlePrintRecentOperations(mine);
                         }}
-                        style={{ fontSize: "11.5px", fontWeight: 700, color: "#00828a", background: "#f0fdfa", border: "1px solid #ccfbf1", borderRadius: "6px", padding: "3px 9px", cursor: "pointer", whiteSpace: "nowrap" }}
+                        style={{ fontSize: "11.5px", fontWeight: 700, color: "#1B3B5A", background: "#f0fdfa", border: "1px solid #ccfbf1", borderRadius: "6px", padding: "3px 9px", cursor: "pointer", whiteSpace: "nowrap" }}
                       >
                         Print
                       </button>
@@ -2047,7 +2047,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
         </h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "10px" }}>
           {[
-            { label: "OP Dispense", page: "pharmacy-op-dispense", color: "#00828a", icon: "💊" },
+            { label: "OP Dispense", page: "pharmacy-op-dispense", color: "#1B3B5A", icon: "💊" },
             { label: "IP Dispense", page: "pharmacy-ip-dispense", color: "#0284c7", icon: "🏥" },
             { label: "Emergency Dispense", action: handleOpenEmergencyModal, color: "#dc2626", icon: "⚡" },
             { label: "View Stock", page: "pharmacy-inventory-stock", color: "#f59e0b", icon: "📦" },
@@ -2181,7 +2181,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                   <div>
                     <strong>{b.medicine_name}</strong> · Batch: {b.batch_no}
                   </div>
-                  <div style={{ color: "#00828a", fontWeight: 700 }}>
+                  <div style={{ color: "#1B3B5A", fontWeight: 700 }}>
                     Stock: {b.qty_available} · ₹{b.unit_price}
                   </div>
                 </div>
@@ -2330,7 +2330,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             </Button>
             <Button
               variant="primary"
-              style={{ background: "#00828a", borderColor: "#00828a" }}
+              style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
               onClick={() => {
                 setPharmacyPopup(null);
                 onNavigate("pharmacy-reports");
@@ -2428,7 +2428,7 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
             </Button>
             <Button
               variant="primary"
-              style={{ background: "#00828a", borderColor: "#00828a" }}
+              style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
               onClick={() => {
                 setRefundsModalOpen(false);
                 document.getElementById("pharmacy-returns-section")?.scrollIntoView({ behavior: "smooth" });

@@ -1717,7 +1717,7 @@ const activeDepartments = (data.departments || []).filter((department) => {
                 <Input value={discountPercent} onChange={(event) => setDiscountPercent(cleanPercent(event.target.value))} placeholder="0" inputMode="decimal" disabled={!(Number(appointmentForm.consultation_fee) > 0)} />
                 {Number(appointmentForm.consultation_fee) > 0 && (() => {
                   const c = applyPercentDiscount(appointmentForm.consultation_fee, discountPercent);
-                  return <span style={{ display: "block", marginTop: 4, fontSize: 12, fontWeight: 700, color: "#00828a" }}>{c.pct > 0 ? `${formatRupees(c.gross)} − ${c.pct}% = ` : ""}Payable {formatRupees(c.net)}</span>;
+                  return <span style={{ display: "block", marginTop: 4, fontSize: 12, fontWeight: 700, color: "#1B3B5A" }}>{c.pct > 0 ? `${formatRupees(c.gross)} − ${c.pct}% = ` : ""}Payable {formatRupees(c.net)}</span>;
                 })()}
               </Label>
               <Label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "8px", marginTop: "24px" }}>

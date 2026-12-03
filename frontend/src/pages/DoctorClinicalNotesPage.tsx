@@ -317,12 +317,12 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
                   key={p.admission_id}
                   type="button"
                   onClick={() => setSelectedId(p.admission_id)}
-                  style={{ textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 10, border: active ? "1.5px solid #00828a" : "1px solid #e2e8f0", background: active ? "#f0fdfa" : "#fff" }}
+                  style={{ textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 10, border: active ? "1.5px solid #1B3B5A" : "1px solid #e2e8f0", background: active ? "#f0fdfa" : "#fff" }}
                 >
                   <div style={{ fontWeight: 800, color: "#0f172a", fontSize: 14 }}>{p.patient_name}</div>
                   <div style={{ fontSize: 11.5, color: "#64748b" }}>{p.patient_id} · {p.age ? `${p.age} yrs` : "-"} / {p.gender || "-"}</div>
                   {p.transferred_to && <div style={{ fontSize: 11, fontWeight: 700, color: "#b45309" }}>Transferred to Dr. {String(p.transferred_to).replace(/^Dr\.?\s*/i, "")}</div>}
-                  {isNurse && p.assigned_to_me && <div style={{ fontSize: 11, fontWeight: 700, color: "#00828a" }}>Assigned to you</div>}
+                  {isNurse && p.assigned_to_me && <div style={{ fontSize: 11, fontWeight: 700, color: "#1B3B5A" }}>Assigned to you</div>}
                   {isNurse && p.consulting_doctor && <div style={{ fontSize: 11.5, color: "#475569" }}>Dr. {String(p.consulting_doctor).replace(/^Dr\.?\s*/i, "")}</div>}
                   <div style={{ fontSize: 12, color: "#334155", marginTop: 3 }}>{[p.ward, p.bed_no].filter(Boolean).join(" · ") || "Bed not allotted"}</div>
                   {p.reason && <div style={{ fontSize: 12, color: "#475569", marginTop: 2 }}>{p.reason}</div>}
@@ -447,7 +447,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
 
                 {canWrite && !handedOver && (
                   <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
-                    <Button variant="primary" onClick={() => void save()} disabled={saving} style={{ background: "#00828a", borderColor: "#00828a" }}>
+                    <Button variant="primary" onClick={() => void save()} disabled={saving} style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}>
                       {saving ? "Saving..." : editingId ? "Update note" : "Save clinical note"}
                     </Button>
                     {(editingId || medicines.some((m) => m.medicine_name.trim()) || Object.values(form).some((v) => v && v !== "not_assessed")) && (
@@ -490,7 +490,7 @@ export default function DoctorClinicalNotesPage({ setNotice, scopedDoctor, isNur
                     <Textarea rows={2} value={transferReason} onChange={(e) => setTransferReason(e.target.value)} placeholder="Why the patient is being transferred and anything the new doctor should know" />
                   </div>
                   <div style={{ marginTop: 12 }}>
-                    <Button variant="primary" disabled={!transferDept || !transferDoctor || transferring} onClick={() => setConfirmTransfer(true)} style={{ background: "#00828a", borderColor: "#00828a" }}>
+                    <Button variant="primary" disabled={!transferDept || !transferDoctor || transferring} onClick={() => setConfirmTransfer(true)} style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}>
                       Transfer patient
                     </Button>
                   </div>

@@ -715,7 +715,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
         <div className="pharmacy-breadcrumb" style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.875rem", color: "#64748b" }}>
           <span style={{ cursor: "pointer", color: "#3b82f6", fontWeight: 600 }} onClick={() => window.history.back()}>HospAI</span>
           <span>/</span>
-          <span style={{ cursor: "pointer", color: "#00828a", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
+          <span style={{ cursor: "pointer", color: "#1B3B5A", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
           <span>/</span>
           <span style={{ color: "#0f172a", fontWeight: 700 }}>Purchase & GRN</span>
         </div>
@@ -724,7 +724,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
           <Button
             type="button"
             className="primary"
-            style={{ background: "#00828a", borderColor: "#00828a" }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
             onClick={() => setNewPrModalOpen(true)}
           >
             + New Purchase Request
@@ -751,8 +751,8 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
               padding: "0.6rem 0.2rem",
               background: "transparent",
               border: "none",
-              borderBottom: activeTab === tab.id ? "3px solid #00828a" : "3px solid transparent",
-              color: activeTab === tab.id ? "#00828a" : "#64748b",
+              borderBottom: activeTab === tab.id ? "3px solid #1B3B5A" : "3px solid transparent",
+              color: activeTab === tab.id ? "#1B3B5A" : "#64748b",
               fontWeight: activeTab === tab.id ? 800 : 600,
               fontSize: "0.9rem",
               cursor: "pointer",
@@ -813,7 +813,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
               style={{
                 padding: "0.5rem 1rem",
                 borderRadius: "6px",
-                background: ocrScanning ? "#94a3b8" : "#00828a",
+                background: ocrScanning ? "#94a3b8" : "#1B3B5A",
                 color: "#ffffff",
                 fontWeight: 700,
                 fontSize: "0.85rem",
@@ -975,7 +975,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                 ))}
               </select>
               {grnPoId && (
-                <p style={{ margin: "4px 0 0 0", fontSize: "0.75rem", color: "#00828a" }}>
+                <p style={{ margin: "4px 0 0 0", fontSize: "0.75rem", color: "#1B3B5A" }}>
                   This GRN will mark PO-{grnPoId} as received once verified.
                 </p>
               )}
@@ -1241,7 +1241,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
             <Button
               type="button"
               className="primary"
-              style={{ background: "#00828a", borderColor: "#00828a", padding: "0.6rem 1.5rem", fontWeight: 700 }}
+              style={{ background: "#1B3B5A", borderColor: "#1B3B5A", padding: "0.6rem 1.5rem", fontWeight: 700 }}
               disabled={submittingGrn}
               onClick={handleCreateGrn}
             >
@@ -1291,7 +1291,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
 
                     return (
                       <tr key={grn.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                        <td style={{ padding: "0.6rem 0.75rem", fontWeight: 700, color: "#00828a" }}>{grn.grn_no}</td>
+                        <td style={{ padding: "0.6rem 0.75rem", fontWeight: 700, color: "#1B3B5A" }}>{grn.grn_no}</td>
                         <td style={{ padding: "0.6rem 0.75rem", fontWeight: 600 }}>{grn.supplier_invoice_no || "-"}</td>
                         <td style={{ padding: "0.6rem 0.75rem", color: "#64748b" }}>{grn.received_date || "-"}</td>
                         <td style={{ padding: "0.6rem 0.75rem", color: "#475569" }}>{grn.stock_source}</td>
@@ -1350,7 +1350,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
             <Button
               type="button"
               className="primary"
-              style={{ background: "#00828a", borderColor: "#00828a" }}
+              style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
               onClick={() => setNewPrModalOpen(true)}
             >
               + New PR
@@ -1378,7 +1378,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                   const supplierName = pr.supplier_name || suppliers.find((s) => s.id === (pr.preferred_supplier_id || pr.supplier_id))?.supplier_name;
                   return (
                     <tr key={pr.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                      <td style={{ padding: "0.5rem", fontWeight: 700, color: "#00828a" }}>{pr.pr_no}</td>
+                      <td style={{ padding: "0.5rem", fontWeight: 700, color: "#1B3B5A" }}>{pr.pr_no}</td>
                       <td style={{ padding: "0.5rem" }}>
                         {pr.items && pr.items.length > 0 ? (
                           pr.items.map((it, idx) => (
@@ -1541,7 +1541,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                   const isReceived = po.status === "received";
                   return (
                     <tr key={po.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                      <td style={{ padding: "0.5rem", fontWeight: 700, color: "#00828a" }}>PO-{po.id}</td>
+                      <td style={{ padding: "0.5rem", fontWeight: 700, color: "#1B3B5A" }}>PO-{po.id}</td>
                       <td style={{ padding: "0.5rem", fontWeight: 600 }}>{po.medicine_name}</td>
                       <td style={{ padding: "0.5rem" }}>
                         {sName ? (
@@ -1618,7 +1618,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                             <Button
                               type="button"
                               className="primary"
-                              style={{ padding: "3px 10px", fontSize: "0.78rem", background: "#00828a", borderColor: "#00828a" }}
+                              style={{ padding: "3px 10px", fontSize: "0.78rem", background: "#1B3B5A", borderColor: "#1B3B5A" }}
                               onClick={() => {
                                 setGrnPoId(po.id);
                                 if (po.supplier_id) setGrnSupplierId(po.supplier_id);
@@ -1704,7 +1704,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
             <Button
               type="button"
               className="primary"
-              style={{ background: "#00828a", borderColor: "#00828a" }}
+              style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
               onClick={() => setNotice({ type: "info", message: "Purchase return recorded and stock deducted." })}
             >
               Submit Supplier Return
@@ -1950,7 +1950,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
               <Button
                 type="button"
                 className="primary"
-                style={{ background: "#00828a", borderColor: "#00828a" }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
                 disabled={submittingPr}
                 onClick={handleCreatePr}
               >

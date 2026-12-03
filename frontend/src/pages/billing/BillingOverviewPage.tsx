@@ -609,7 +609,7 @@ export default function BillingOverviewPage({ setNotice, onNavigate }: Props) {
                                 fontWeight: 600,
                                 textTransform: "capitalize",
                                 background: row.payment_mode ? "#f0fdfa" : "#f8fafc",
-                                color: row.payment_mode ? "#00828a" : "#64748b",
+                                color: row.payment_mode ? "#1B3B5A" : "#64748b",
                                 border: `1px solid ${row.payment_mode ? "#99f6e4" : "#e2e8f0"}`,
                               }}
                             >

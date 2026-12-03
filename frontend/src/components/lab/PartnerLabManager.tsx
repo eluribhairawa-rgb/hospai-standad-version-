@@ -152,7 +152,7 @@ export default function PartnerLabManager({ open, onClose, setNotice, onChanged 
                     key={lab.id}
                     style={{
                       display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px",
-                      padding: "8px 10px", borderRadius: "8px", border: `1px solid ${editingId === lab.id ? "#00828a" : "#e2e8f0"}`,
+                      padding: "8px 10px", borderRadius: "8px", border: `1px solid ${editingId === lab.id ? "#1B3B5A" : "#e2e8f0"}`,
                       background: active ? "#fff" : "#f8fafc",
                     }}
                   >
@@ -165,7 +165,7 @@ export default function PartnerLabManager({ open, onClose, setNotice, onChanged 
                       )}
                     </div>
                     <div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
-                      <button type="button" onClick={() => startEdit(lab)} style={{ background: "none", border: "none", color: "#00828a", fontWeight: 700, fontSize: "12px", cursor: "pointer" }}>
+                      <button type="button" onClick={() => startEdit(lab)} style={{ background: "none", border: "none", color: "#1B3B5A", fontWeight: 700, fontSize: "12px", cursor: "pointer" }}>
                         Edit
                       </button>
                       <button type="button" onClick={() => void toggleStatus(lab)} style={{ background: "none", border: "none", color: active ? "#b91c1c" : "#15803d", fontWeight: 700, fontSize: "12px", cursor: "pointer" }}>

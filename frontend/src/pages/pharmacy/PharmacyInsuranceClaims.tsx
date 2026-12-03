@@ -178,7 +178,7 @@ export default function PharmacyInsuranceClaims({ setNotice }: Props) {
             onClick={() => setTab(t)}
             style={{
               padding: "7px 16px", borderRadius: "8px", fontSize: "13px", fontWeight: 700, cursor: "pointer",
-              border: `1.5px solid ${tab === t ? "#00828a" : "#cbd5e1"}`, background: tab === t ? "#e6f6f7" : "#fff", color: tab === t ? "#00666c" : "#475569",
+              border: `1.5px solid ${tab === t ? "#1B3B5A" : "#cbd5e1"}`, background: tab === t ? "#e6f6f7" : "#fff", color: tab === t ? "#00666c" : "#475569",
             }}
           >
             {t === "open" ? "Open claims" : "Finished claims"}
@@ -252,13 +252,13 @@ export default function PharmacyInsuranceClaims({ setNotice }: Props) {
                   <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                     {!finished && (
                       <>
-                        <button type="button" style={linkBtn("#00828a")} onClick={() => openAction({ kind: "settle", claim: c })}>Record payment</button>
+                        <button type="button" style={linkBtn("#1B3B5A")} onClick={() => openAction({ kind: "settle", claim: c })}>Record payment</button>
                         <button type="button" style={linkBtn("#b45309")} onClick={() => openAction({ kind: "close", claim: c, outcome: "closed" })}>Close short</button>
                         <button type="button" style={linkBtn("#b91c1c")} onClick={() => openAction({ kind: "close", claim: c, outcome: "rejected" })}>Reject</button>
                       </>
                     )}
                     {patientOwes && (
-                      <button type="button" style={linkBtn("#00828a")} onClick={() => openAction({ kind: "collect", claim: c })}>Collect from patient</button>
+                      <button type="button" style={linkBtn("#1B3B5A")} onClick={() => openAction({ kind: "collect", claim: c })}>Collect from patient</button>
                     )}
                   </td>
                 </tr>

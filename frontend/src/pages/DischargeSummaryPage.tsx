@@ -457,9 +457,9 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
         .ds-sub { text-align: center; font-size: 11px; color: #475569; margin-bottom: 12px; }
         .ds-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 24px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px 13px; margin-bottom: 12px; }
         .ds-grid > div { min-width: 0; }
-        .ds-summary { background: #f0fdfa; border-left: 4px solid #00828a; padding: 9px 13px; margin-bottom: 10px; white-space: pre-wrap; }
+        .ds-summary { background: #f0fdfa; border-left: 4px solid #1B3B5A; padding: 9px 13px; margin-bottom: 10px; white-space: pre-wrap; }
         .ds-section { break-inside: avoid; page-break-inside: avoid; }
-        .ds-doc h2 { font-size: 12.5px; color: #00828a; margin: 11px 0 3px; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px; }
+        .ds-doc h2 { font-size: 12.5px; color: #1B3B5A; margin: 11px 0 3px; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px; }
         .ds-doc p { margin: 0 0 5px; white-space: pre-wrap; }
         .ds-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11.5px; margin-bottom: 6px; }
         .ds-table th, .ds-table td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; }
@@ -572,7 +572,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
             type="button"
             onClick={() => void handleSearch()}
             disabled={loading}
-            style={{ height: "40px", padding: "0 20px", borderRadius: "8px", background: "#00828a", color: "#fff", fontWeight: 700, fontSize: "13px", border: "none", cursor: loading ? "not-allowed" : "pointer" }}
+            style={{ height: "40px", padding: "0 20px", borderRadius: "8px", background: "#1B3B5A", color: "#fff", fontWeight: 700, fontSize: "13px", border: "none", cursor: loading ? "not-allowed" : "pointer" }}
           >
             {loading ? "Loading…" : "Search Patient"}
           </button>
@@ -693,7 +693,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
               <button
                 type="button"
                 onClick={handlePrint}
-                style={{ height: "36px", padding: "0 16px", borderRadius: "8px", background: "#00828a", color: "#fff", fontWeight: 700, fontSize: "13px", border: "none", cursor: "pointer" }}
+                style={{ height: "36px", padding: "0 16px", borderRadius: "8px", background: "#1B3B5A", color: "#fff", fontWeight: 700, fontSize: "13px", border: "none", cursor: "pointer" }}
               >
                 🖨 Print / Save PDF
               </button>
@@ -765,7 +765,7 @@ export default function DischargeSummaryPage({ setNotice, selectedPatient, canEd
             </details>
           )}
 
-          <label style={{ fontSize: "12px", fontWeight: 700, color: "#00828a", textTransform: "uppercase", letterSpacing: "0.04em" }}>Summary</label>
+          <label style={{ fontSize: "12px", fontWeight: 700, color: "#1B3B5A", textTransform: "uppercase", letterSpacing: "0.04em" }}>Summary</label>
           <textarea
             value={shown.summary}
             readOnly={readOnly}

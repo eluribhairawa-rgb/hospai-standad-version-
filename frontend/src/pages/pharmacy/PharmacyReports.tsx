@@ -326,7 +326,7 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
         <div className="pharmacy-breadcrumb" style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.875rem", color: "#64748b" }}>
           <span style={{ cursor: "pointer", color: "#3b82f6", fontWeight: 600 }} onClick={() => window.history.back()}>HospAI</span>
           <span>/</span>
-          <span style={{ cursor: "pointer", color: "#00828a", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
+          <span style={{ cursor: "pointer", color: "#1B3B5A", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
           <span>/</span>
           <span style={{ color: "#0f172a", fontWeight: 700 }}>Reports</span>
         </div>
@@ -338,7 +338,7 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
           <Button
             type="button"
             className="primary"
-            style={{ background: "#00828a", borderColor: "#00828a" }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
             onClick={handlePrintReport}
           >
             Print Report
@@ -361,8 +361,8 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
               padding: "0.6rem 0.2rem",
               background: "transparent",
               border: "none",
-              borderBottom: reportCategory === tab.id ? "3px solid #00828a" : "3px solid transparent",
-              color: reportCategory === tab.id ? "#00828a" : "#64748b",
+              borderBottom: reportCategory === tab.id ? "3px solid #1B3B5A" : "3px solid transparent",
+              color: reportCategory === tab.id ? "#1B3B5A" : "#64748b",
               fontWeight: reportCategory === tab.id ? 800 : 600,
               fontSize: "0.9rem",
               cursor: "pointer",
@@ -392,9 +392,9 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
                   style={{
                     padding: "0.35rem 0.85rem",
                     borderRadius: "6px",
-                    border: dateFilter === f.id ? "1.5px solid #00828a" : "1px solid #cbd5e1",
+                    border: dateFilter === f.id ? "1.5px solid #1B3B5A" : "1px solid #cbd5e1",
                     background: dateFilter === f.id ? "#f0fdfa" : "#ffffff",
-                    color: dateFilter === f.id ? "#00828a" : "#475569",
+                    color: dateFilter === f.id ? "#1B3B5A" : "#475569",
                     fontWeight: dateFilter === f.id ? 700 : 500,
                     fontSize: "0.8rem",
                     cursor: "pointer",
@@ -415,7 +415,7 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem", marginBottom: "1.5rem" }}>
             {([
               ["all", "Total Pharmacy Revenue", `₹${salesMetrics.totalRevenue.toFixed(2)}`, "#0f172a", "#ffffff", "#e2e8f0", "#64748b"],
-              ["op", "OP Counter Sales", `₹${salesMetrics.opRevenue.toFixed(2)}`, "#00828a", "#ffffff", "#e2e8f0", "#64748b"],
+              ["op", "OP Counter Sales", `₹${salesMetrics.opRevenue.toFixed(2)}`, "#1B3B5A", "#ffffff", "#e2e8f0", "#64748b"],
               ["ipd", "IPD Admission Charges", `₹${salesMetrics.ipdRevenue.toFixed(2)}`, "#0284c7", "#ffffff", "#e2e8f0", "#64748b"],
               ["insurance", "Insurance / Scheme Revenue", `₹${salesMetrics.insuranceRevenue.toFixed(2)}`, "#7c3aed", "#ffffff", "#e2e8f0", "#64748b"],
               ["returned", "Returned / Refunded", `-₹${salesMetrics.totalReturned.toFixed(2)}`, "#c2410c", "#fff7ed", "#fed7aa", "#9a3412"],
@@ -526,7 +526,7 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1rem", marginBottom: "1.5rem" }}>
             {([
               ["units", "Total Physical Units", inventoryValuation.totalQty.toLocaleString("en-IN"), "#0f172a"],
-              ["cost", "Stock Cost Valuation (Cost Basis)", `₹${inventoryValuation.costVal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, "#00828a"],
+              ["cost", "Stock Cost Valuation (Cost Basis)", `₹${inventoryValuation.costVal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, "#1B3B5A"],
               ["mrp", "Potential Retail MRP Value", `₹${inventoryValuation.mrpVal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, "#16a34a"],
             ] as const).map(([key, label, value, color]) => {
               const active = invCard === key;
@@ -569,7 +569,7 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
                       <td style={{ padding: "0.5rem", fontWeight: 600 }}>{b.medicine_name}</td>
                       <td style={{ padding: "0.5rem", textAlign: "center", fontWeight: 700, background: invCard === "units" ? "#f1f5f9" : undefined }}>{b.qty_available}</td>
                       <td style={{ padding: "0.5rem", textAlign: "right" }}>₹{b.unit_price}</td>
-                      <td style={{ padding: "0.5rem", textAlign: "right", fontWeight: 700, color: "#00828a", background: invCard === "cost" ? "#f0fdfa" : undefined }}>
+                      <td style={{ padding: "0.5rem", textAlign: "right", fontWeight: 700, color: "#1B3B5A", background: invCard === "cost" ? "#f0fdfa" : undefined }}>
                         ₹{(b.qty_available * (b.unit_price || 0)).toFixed(2)}
                       </td>
                       <td style={{ padding: "0.5rem", textAlign: "right" }}>₹{b.mrp || b.unit_price}</td>

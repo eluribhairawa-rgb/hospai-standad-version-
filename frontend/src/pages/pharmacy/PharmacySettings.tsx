@@ -166,7 +166,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
         <div className="pharmacy-breadcrumb" style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.875rem", color: "#64748b" }}>
           <span style={{ cursor: "pointer", color: "#3b82f6", fontWeight: 600 }} onClick={() => window.history.back()}>HospAI</span>
           <span>/</span>
-          <span style={{ cursor: "pointer", color: "#00828a", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
+          <span style={{ cursor: "pointer", color: "#1B3B5A", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
           <span>/</span>
           <span style={{ color: "#0f172a", fontWeight: 700 }}>Settings</span>
         </div>
@@ -175,7 +175,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
           <Button
             type="button"
             className="primary"
-            style={{ background: "#00828a", borderColor: "#00828a" }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
             onClick={handleOpenAdd}
           >
             + Add Medicine to Master
@@ -201,8 +201,8 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
               padding: "0.6rem 0.2rem",
               background: "transparent",
               border: "none",
-              borderBottom: activeTab === tab.id ? "3px solid #00828a" : "3px solid transparent",
-              color: activeTab === tab.id ? "#00828a" : "#64748b",
+              borderBottom: activeTab === tab.id ? "3px solid #1B3B5A" : "3px solid transparent",
+              color: activeTab === tab.id ? "#1B3B5A" : "#64748b",
               fontWeight: activeTab === tab.id ? 800 : 600,
               fontSize: "0.9rem",
               cursor: "pointer",
@@ -307,7 +307,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
             ].map((loc) => (
               <div key={loc.code} style={{ background: "#f8fafc", padding: "1rem", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
                 <div style={{ fontWeight: 700, color: "#0f172a" }}>{loc.name}</div>
-                <div style={{ fontSize: "0.75rem", color: "#00828a", fontWeight: 600, marginTop: "2px" }}>{loc.code}</div>
+                <div style={{ fontSize: "0.75rem", color: "#1B3B5A", fontWeight: 600, marginTop: "2px" }}>{loc.code}</div>
                 <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "6px" }}>{loc.desc}</div>
               </div>
             ))}
@@ -366,7 +366,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
           <Button
             type="button"
             className="primary"
-            style={{ background: "#00828a", borderColor: "#00828a", fontWeight: 700 }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A", fontWeight: 700 }}
             onClick={() => setNotice({ type: "success", message: "Print header settings saved." })}
           >
             Save Print Settings
@@ -509,7 +509,7 @@ export default function PharmacySettings({ setNotice, onNavigate }: Props) {
               <Button
                 type="button"
                 className="primary"
-                style={{ background: "#00828a", borderColor: "#00828a", fontWeight: 700 }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A", fontWeight: 700 }}
                 disabled={submittingMed}
                 onClick={handleSaveMedicine}
               >

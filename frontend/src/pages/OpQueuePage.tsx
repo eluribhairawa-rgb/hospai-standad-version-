@@ -513,7 +513,7 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
             <span className="opq-crumb-sep">/</span>
             <div className="opq-crumb-badge">
               <span className="opq-crumb-badge-icon">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00828a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                   <circle cx="9" cy="7" r="4" />
                   <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
@@ -540,7 +540,7 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
             TV Display
           </button>
           <div className="opq-date-pill">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00828a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
               <line x1="16" y1="2" x2="16" y2="6" />
               <line x1="8" y1="2" x2="8" y2="6" />
@@ -1047,7 +1047,7 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
                 <div className="opq-details-rows">
                   <div className="opq-details-row">
                     <span className="opq-details-row-label">Doctor</span>
-                    <span className="opq-details-row-val" style={{ color: "#00828a" }}>{detailsPatient.doctor}</span>
+                    <span className="opq-details-row-val" style={{ color: "#1B3B5A" }}>{detailsPatient.doctor}</span>
                   </div>
                   <div className="opq-details-row">
                     <span className="opq-details-row-label">Department</span>

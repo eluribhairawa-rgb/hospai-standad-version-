@@ -467,7 +467,7 @@ export default function PatientsPage({
                       style={
                         expanded
                           ? { fontWeight: 700 }
-                          : { fontWeight: 700, color: "#00828a", border: "1px solid #ccfbf1", background: "#f0fdfa" }
+                          : { fontWeight: 700, color: "#1B3B5A", border: "1px solid #ccfbf1", background: "#f0fdfa" }
                       }
                     >
                       {expanded ? "Hide" : "View"}
@@ -531,7 +531,7 @@ export default function PatientsPage({
                     style={
                       expanded
                         ? { fontWeight: 700 }
-                        : { fontWeight: 700, color: "#00828a", border: "1px solid #ccfbf1", background: "#f0fdfa" }
+                        : { fontWeight: 700, color: "#1B3B5A", border: "1px solid #ccfbf1", background: "#f0fdfa" }
                     }
                   >
                     {expanded ? "Hide" : "View"}
@@ -586,8 +586,8 @@ export default function PatientsPage({
           background-color: #f0fdfa !important;
         }
         .module-mobile-card.active {
-          border-color: #00828a;
-          box-shadow: 0 4px 12px rgba(0,130,138,0.1);
+          border-color: #1B3B5A;
+          box-shadow: 0 4px 12px rgba(27, 59, 90,0.1);
         }
       `}</style>
     </section>

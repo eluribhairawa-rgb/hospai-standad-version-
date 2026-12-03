@@ -271,7 +271,7 @@ export default function LabDiagnosticsOverviewPage({ setNotice, onNavigate }: Pr
           <Button
             variant="secondary"
             onClick={() => go("diag-laboratory")}
-            style={{ background: "#ffffff", border: "1.5px solid #00828a", color: "#00828a", fontWeight: 700 }}
+            style={{ background: "#ffffff", border: "1.5px solid #1B3B5A", color: "#1B3B5A", fontWeight: 700 }}
           >
             Laboratory Worklist
           </Button>
@@ -279,7 +279,7 @@ export default function LabDiagnosticsOverviewPage({ setNotice, onNavigate }: Pr
           <Button
             variant="primary"
             onClick={() => go("diag-orders-billing")}
-            style={{ background: "#00828a", borderColor: "#00828a", fontWeight: 700 }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A", fontWeight: 700 }}
           >
             + New Diagnostic Order
           </Button>
@@ -411,7 +411,7 @@ export default function LabDiagnosticsOverviewPage({ setNotice, onNavigate }: Pr
             </p>
           </div>
 
-          <Button variant="ghost" onClick={() => go("diag-reports-approval")} style={{ color: "#00828a", fontSize: "13px" }}>
+          <Button variant="ghost" onClick={() => go("diag-reports-approval")} style={{ color: "#1B3B5A", fontSize: "13px" }}>
             View Full Reports Desk →
           </Button>
         </div>
@@ -519,7 +519,7 @@ export default function LabDiagnosticsOverviewPage({ setNotice, onNavigate }: Pr
                 {row.amount !== undefined ? (
                   <strong style={{ color: "#0f172a" }}>{formatCurrency(row.amount)}</strong>
                 ) : (
-                  <span style={{ fontSize: "12px", fontWeight: 700, color: "#00828a" }}>{row.status}</span>
+                  <span style={{ fontSize: "12px", fontWeight: 700, color: "#1B3B5A" }}>{row.status}</span>
                 )}
               </div>
             ))}
@@ -532,7 +532,7 @@ export default function LabDiagnosticsOverviewPage({ setNotice, onNavigate }: Pr
             {popupData.targetPage && (
               <Button
                 variant="primary"
-                style={{ background: "#00828a", borderColor: "#00828a" }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
                 onClick={() => {
                   const p = popupData.targetPage!;
                   setPopupData(null);

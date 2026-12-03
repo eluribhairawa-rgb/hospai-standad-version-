@@ -1226,7 +1226,7 @@ function ExecutiveDashboard({
         <div className="hosp-revenue-pop-summary" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "12px" }}>
           <div>
             <span>TOTAL COLLECTED</span>
-            <strong style={{ color: "#00828a" }}>{formatCurrency(paymentModeData?.total || 0)}</strong>
+            <strong style={{ color: "#1B3B5A" }}>{formatCurrency(paymentModeData?.total || 0)}</strong>
           </div>
           <div>
             <span>RECORDS</span>
@@ -1234,7 +1234,7 @@ function ExecutiveDashboard({
           </div>
           <div>
             <span>METHOD</span>
-            <strong style={{ color: "#00828a", textTransform: "uppercase" }}>{paymentModeData?.label || paymentModePopup || "ALL"}</strong>
+            <strong style={{ color: "#1B3B5A", textTransform: "uppercase" }}>{paymentModeData?.label || paymentModePopup || "ALL"}</strong>
           </div>
         </div>
 
@@ -1269,7 +1269,7 @@ function ExecutiveDashboard({
               <span>
                 {paymentModeData?.label || paymentModePopup} &middot; {paymentModeData?.entries.length || 0} record{(paymentModeData?.entries.length === 1) ? "" : "s"}
               </span>
-              <span style={{ fontWeight: 700, color: "#00828a" }}>{formatCurrency(paymentModeData?.total || 0)}</span>
+              <span style={{ fontWeight: 700, color: "#1B3B5A" }}>{formatCurrency(paymentModeData?.total || 0)}</span>
             </div>
             <div style={{ maxHeight: 360, overflowY: "auto" }}>
               <table className="hosp-revenue-drill-table">
@@ -1291,7 +1291,7 @@ function ExecutiveDashboard({
                         {e.at ? new Date(e.at.replace(" ", "T")).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "-"}
                       </td>
                       <td style={{ fontWeight: 600 }}>{e.patient_name || "-"}</td>
-                      <td style={{ fontFamily: "monospace", color: "#00828a", fontWeight: 600 }}>{e.patient_id || "-"}</td>
+                      <td style={{ fontFamily: "monospace", color: "#1B3B5A", fontWeight: 600 }}>{e.patient_id || "-"}</td>
                       <td>{e.reference || "-"}</td>
                       <td>
                         <span style={{

@@ -56,7 +56,7 @@ export default function AdmissionPayerFields({ value, onChange }: Props) {
     borderRadius: "8px",
     fontSize: "13px",
     fontWeight: 700,
-    border: `1.5px solid ${active ? "#00828a" : "#cbd5e1"}`,
+    border: `1.5px solid ${active ? "#1B3B5A" : "#cbd5e1"}`,
     background: active ? "#e6f6f7" : "#ffffff",
     color: active ? "#00666c" : "#475569",
     cursor: "pointer",

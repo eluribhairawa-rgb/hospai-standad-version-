@@ -609,7 +609,7 @@ export default function IpDischargeBillingPage({
           <button
             type="button"
             className="billing-btn-outline"
-            style={{ borderColor: "#00828a", color: "#00828a", fontWeight: 700, background: "#f0fdfa" }}
+            style={{ borderColor: "#1B3B5A", color: "#1B3B5A", fontWeight: 700, background: "#f0fdfa" }}
             onClick={printDetailedBill}
             title="Print complete itemised statement with all dispensed medicines, batches, dates & times"
           >
@@ -674,9 +674,9 @@ export default function IpDischargeBillingPage({
                   fontSize: "0.75rem",
                   fontWeight: isSelected ? 800 : 600,
                   cursor: "pointer",
-                  border: isSelected ? "1.5px solid #00828a" : "1px solid #cbd5e1",
+                  border: isSelected ? "1.5px solid #1B3B5A" : "1px solid #cbd5e1",
                   background: isSelected ? "#f0fdfa" : "#ffffff",
-                  color: isSelected ? "#00828a" : "#334155",
+                  color: isSelected ? "#1B3B5A" : "#334155",
                   boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
                 }}
                 onClick={() => {
@@ -1181,7 +1181,7 @@ export default function IpDischargeBillingPage({
                               <td><span style={{ background: "#f1f5f9", padding: "2px 6px", borderRadius: "4px", fontSize: "0.75rem", fontWeight: 600 }}>{p.batch_number || "BATCH"}</span></td>
                               <td style={{ fontWeight: 600 }}>{p.quantity}</td>
                               <td>₹{fmt(p.unit_price)}</td>
-                              <td style={{ fontWeight: 700, color: "#00828a" }}>₹{fmt(p.amount)}</td>
+                              <td style={{ fontWeight: 700, color: "#1B3B5A" }}>₹{fmt(p.amount)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -1562,7 +1562,7 @@ export default function IpDischargeBillingPage({
                     <button
                       type="button"
                       onClick={openPayerModal}
-                      style={{ background: "none", border: "none", color: "#00828a", fontWeight: 700, fontSize: "0.78rem", cursor: "pointer", padding: 0 }}
+                      style={{ background: "none", border: "none", color: "#1B3B5A", fontWeight: 700, fontSize: "0.78rem", cursor: "pointer", padding: 0 }}
                     >
                       Change
                     </button>

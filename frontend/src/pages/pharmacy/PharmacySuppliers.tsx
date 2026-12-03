@@ -285,7 +285,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
         <div className="pharmacy-breadcrumb" style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.875rem", color: "#64748b" }}>
           <span style={{ cursor: "pointer", color: "#3b82f6", fontWeight: 600 }} onClick={() => window.history.back()}>HospAI</span>
           <span>/</span>
-          <span style={{ cursor: "pointer", color: "#00828a", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
+          <span style={{ cursor: "pointer", color: "#1B3B5A", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
           <span>/</span>
           <span style={{ color: "#0f172a", fontWeight: 700 }}>Suppliers</span>
         </div>
@@ -294,7 +294,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
           <Button
             type="button"
             className="primary"
-            style={{ background: "#00828a", borderColor: "#00828a" }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
             onClick={handleOpenAdd}
           >
             + Add Supplier
@@ -398,7 +398,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
             <Button
               type="button"
               className="primary"
-              style={{ marginTop: "1rem", background: "#00828a", borderColor: "#00828a" }}
+              style={{ marginTop: "1rem", background: "#1B3B5A", borderColor: "#1B3B5A" }}
               onClick={handleOpenAdd}
             >
               + Add First Supplier
@@ -493,7 +493,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
               <Button
                 type="button"
                 className="primary"
-                style={{ background: "#00828a", borderColor: "#00828a", fontWeight: 700 }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A", fontWeight: 700 }}
                 disabled={submittingForm}
                 onClick={handleSaveSupplier}
               >
@@ -520,7 +520,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
               <Button
                 type="button"
                 className="primary"
-                style={{ background: "#00828a", borderColor: "#00828a", padding: "4px 12px", fontSize: "0.8rem" }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A", padding: "4px 12px", fontSize: "0.8rem" }}
                 onClick={() => {
                   setPayAmount(selectedLedger && selectedLedger.outstanding > 0 ? String(selectedLedger.outstanding) : "");
                   setPayRef("");
@@ -736,7 +736,7 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
               <Button
                 type="button"
                 className="primary"
-                style={{ background: "#00828a", borderColor: "#00828a" }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
                 onClick={() => void handleRecordPayment()}
                 disabled={savingPayment}
               >

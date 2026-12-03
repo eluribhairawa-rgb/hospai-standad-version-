@@ -638,12 +638,12 @@ export default function PatientReachAiPage({ setNotice, selectedPatient: initial
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Discharge Summary - ${esc(pName)}</title>
       <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #1e293b; font-size: 13px; line-height: 1.6; padding: 24px; }
-        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #00828a; padding-bottom: 12px; margin-bottom: 16px; }
-        .logo-title { font-size: 22px; font-weight: 800; color: #00828a; margin: 0; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1B3B5A; padding-bottom: 12px; margin-bottom: 16px; }
+        .logo-title { font-size: 22px; font-weight: 800; color: #1B3B5A; margin: 0; }
         .badge { background: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
         .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; font-size: 12.5px; }
-        h2 { font-size: 14px; text-transform: uppercase; color: #00828a; letter-spacing: 0.04em; margin: 16px 0 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
-        .summary-box { background: #f0fdfa; border-left: 4px solid #00828a; padding: 12px 16px; border-radius: 0 8px 8px 0; margin-bottom: 14px; font-size: 13px; }
+        h2 { font-size: 14px; text-transform: uppercase; color: #1B3B5A; letter-spacing: 0.04em; margin: 16px 0 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+        .summary-box { background: #f0fdfa; border-left: 4px solid #1B3B5A; padding: 12px 16px; border-radius: 0 8px 8px 0; margin-bottom: 14px; font-size: 13px; }
         .sign { margin-top: 48px; display: flex; justify-content: space-between; font-size: 12px; color: #475569; }
       </style>
       </head><body>

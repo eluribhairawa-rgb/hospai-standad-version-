@@ -255,14 +255,14 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
         <div style={{ display: "flex", gap: "8px" }}>
           <Button
             variant={activeTab === "admitted" ? "primary" : "ghost"}
-            style={activeTab === "admitted" ? { background: "#00828a", borderColor: "#00828a" } : { background: "#ffffff", border: "1px solid #cbd5e1" }}
+            style={activeTab === "admitted" ? { background: "#1B3B5A", borderColor: "#1B3B5A" } : { background: "#ffffff", border: "1px solid #cbd5e1" }}
             onClick={() => setActiveTab("admitted")}
           >
             Currently Admitted
           </Button>
           <Button
             variant={activeTab === "discharged" ? "primary" : "ghost"}
-            style={activeTab === "discharged" ? { background: "#00828a", borderColor: "#00828a" } : { background: "#ffffff", border: "1px solid #cbd5e1" }}
+            style={activeTab === "discharged" ? { background: "#1B3B5A", borderColor: "#1B3B5A" } : { background: "#ffffff", border: "1px solid #cbd5e1" }}
             onClick={() => setActiveTab("discharged")}
           >
             Discharged Patients
@@ -422,7 +422,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
                   </div>
                   <div style={{ borderTop: "1px dashed #cbd5e1", marginTop: 8, paddingTop: 8, display: "flex", justifyContent: "space-between", fontSize: 14.5 }}>
                     <span style={{ fontWeight: 700, color: "#0f172a" }}>Grand Total</span>
-                    <strong style={{ color: "#00828a" }}>₹{dischargePreview.grand_total.toFixed(2)}</strong>
+                    <strong style={{ color: "#1B3B5A" }}>₹{dischargePreview.grand_total.toFixed(2)}</strong>
                   </div>
                 </div>
 
@@ -520,7 +520,7 @@ export default function InpatientPatientsPage({ setNotice, onNavigate }: Props) 
                     variant="primary"
                     disabled={submittingDischarge}
                     onClick={() => void confirmDischargeBill(viewPatient)}
-                    style={{ background: "#00828a", borderColor: "#00828a" }}
+                    style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
                   >
                     {submittingDischarge ? "Settling..." : "Confirm Discharge & Generate Bill"}
                   </Button>

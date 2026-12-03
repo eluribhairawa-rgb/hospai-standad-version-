@@ -506,14 +506,14 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
           <Button
             variant="secondary"
             onClick={() => setAddBedOpen(true)}
-            style={{ background: "#ffffff", border: "1.5px solid #00828a", color: "#00828a", fontWeight: 700 }}
+            style={{ background: "#ffffff", border: "1.5px solid #1B3B5A", color: "#1B3B5A", fontWeight: 700 }}
           >
             + Add / Expand More Beds
           </Button>
           <Button
             variant="primary"
             onClick={() => handleOpenAllocate()}
-            style={{ background: "#00828a", borderColor: "#00828a", fontWeight: 700 }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A", fontWeight: 700 }}
           >
             + Allocate Bed
           </Button>
@@ -695,9 +695,9 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
               fontWeight: 700,
               border: "1px solid",
               cursor: "pointer",
-              background: selectedWardFilter === "all" ? "#00828a" : "#ffffff",
+              background: selectedWardFilter === "all" ? "#1B3B5A" : "#ffffff",
               color: selectedWardFilter === "all" ? "#ffffff" : "#64748b",
-              borderColor: selectedWardFilter === "all" ? "#00828a" : "#cbd5e1",
+              borderColor: selectedWardFilter === "all" ? "#1B3B5A" : "#cbd5e1",
             }}
           >
             All Wards ({beds.length})
@@ -718,9 +718,9 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                   fontWeight: 700,
                   border: "1px solid",
                   cursor: "pointer",
-                  background: isSelected ? "#00828a" : "#ffffff",
+                  background: isSelected ? "#1B3B5A" : "#ffffff",
                   color: isSelected ? "#ffffff" : "#64748b",
-                  borderColor: isSelected ? "#00828a" : "#cbd5e1",
+                  borderColor: isSelected ? "#1B3B5A" : "#cbd5e1",
                 }}
               >
                 {w} ({count})
@@ -848,7 +848,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                       }));
                       setAddBedOpen(true);
                     }}
-                    style={{ fontSize: "12px", height: "30px", padding: "0 10px", color: "#00828a", border: "1px solid #99f6e4" }}
+                    style={{ fontSize: "12px", height: "30px", padding: "0 10px", color: "#1B3B5A", border: "1px solid #99f6e4" }}
                   >
                     + Add Bed in {wardName}
                   </Button>
@@ -983,7 +983,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                             <Button
                               variant="primary"
                               onClick={() => handleOpenAllocate(bed)}
-                              style={{ flex: 2, height: "30px", fontSize: "11.5px", background: "#00828a", borderColor: "#00828a" }}
+                              style={{ flex: 2, height: "30px", fontSize: "11.5px", background: "#1B3B5A", borderColor: "#1B3B5A" }}
                             >
                               + Allocate
                             </Button>
@@ -1057,7 +1057,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                     </div>
                   </td>
                   <td>
-                    <span style={{ fontWeight: 700, color: "#00828a" }}>{b.bed_no}</span>
+                    <span style={{ fontWeight: 700, color: "#1B3B5A" }}>{b.bed_no}</span>
                     <div style={{ fontSize: "11px", color: "#64748b" }}>
                       {b.ward} · {b.room_no}
                     </div>
@@ -1233,7 +1233,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
             variant="primary"
             disabled={allocating || !allocatePatient || !allocateForm.bed_no}
             onClick={() => void submitAllocate()}
-            style={{ background: "#00828a", borderColor: "#00828a" }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
           >
             {allocating ? "Allocating…" : "Confirm Bed Allocation"}
           </Button>
@@ -1349,7 +1349,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
             variant="primary"
             disabled={addingBed || !addBedForm.room_no.trim() || !addBedForm.bed_no.trim()}
             onClick={() => void submitAddBed()}
-            style={{ background: "#00828a", borderColor: "#00828a" }}
+            style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
           >
             {addingBed ? "Creating Bed…" : "Add Bed to Inventory"}
           </Button>
@@ -1421,7 +1421,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid #e2e8f0", paddingTop: "6px" }}>
                     <strong>Running total</strong>
-                    <strong style={{ color: "#00828a" }}>₹{stayBill.grand_total.toFixed(2)}</strong>
+                    <strong style={{ color: "#1B3B5A" }}>₹{stayBill.grand_total.toFixed(2)}</strong>
                   </div>
                   <div style={{ fontSize: "11px", color: "#94a3b8" }}>As of {stayBill.discharge_date_formatted}</div>
                 </div>
@@ -1471,7 +1471,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                     setViewBed(null);
                     handleOpenAllocate(viewBed);
                   }}
-                  style={{ background: "#00828a", borderColor: "#00828a" }}
+                  style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
                 >
                   Allocate This Bed
                 </Button>
@@ -1515,7 +1515,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                   </div>
                   <div style={{ borderTop: "1px dashed #cbd5e1", marginTop: "8px", paddingTop: "8px", display: "flex", justifyContent: "space-between", fontSize: "14.5px" }}>
                     <span style={{ fontWeight: 700, color: "#0f172a" }}>Grand Total</span>
-                    <strong style={{ color: "#00828a" }}>₹{dischargePreview.grand_total.toFixed(2)}</strong>
+                    <strong style={{ color: "#1B3B5A" }}>₹{dischargePreview.grand_total.toFixed(2)}</strong>
                   </div>
                 </div>
 
@@ -1607,7 +1607,7 @@ export default function BedManagementPage({ setNotice, onNavigate }: Props) {
                     variant="primary"
                     disabled={submittingDischarge}
                     onClick={() => void confirmDischargeBill()}
-                    style={{ background: "#00828a", borderColor: "#00828a" }}
+                    style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
                   >
                     {submittingDischarge ? "Settling..." : "Confirm Discharge & Generate Bill"}
                   </Button>

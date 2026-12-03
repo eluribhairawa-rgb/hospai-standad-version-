@@ -1042,7 +1042,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
             HospAI
           </span>
           <span>/</span>
-          <span style={{ cursor: "pointer", color: "#00828a", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>
+          <span style={{ cursor: "pointer", color: "#1B3B5A", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>
             Pharmacy
           </span>
           <span>/</span>
@@ -1060,9 +1060,9 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               fontSize: "0.875rem",
               fontWeight: 700,
               cursor: "pointer",
-              background: activeTab === "direct" ? "#00828a" : "transparent",
+              background: activeTab === "direct" ? "#1B3B5A" : "transparent",
               color: activeTab === "direct" ? "#ffffff" : "#475569",
-              boxShadow: activeTab === "direct" ? "0 2px 8px rgba(0, 130, 138, 0.25)" : "none",
+              boxShadow: activeTab === "direct" ? "0 2px 8px rgba(27, 59, 90, 0.25)" : "none",
               transition: "all 0.15s ease",
             }}
             onClick={() => setActiveTab("direct")}
@@ -1078,9 +1078,9 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               fontSize: "0.875rem",
               fontWeight: 700,
               cursor: "pointer",
-              background: activeTab === "indents" ? "#00828a" : "transparent",
+              background: activeTab === "indents" ? "#1B3B5A" : "transparent",
               color: activeTab === "indents" ? "#ffffff" : "#475569",
-              boxShadow: activeTab === "indents" ? "0 2px 8px rgba(0, 130, 138, 0.25)" : "none",
+              boxShadow: activeTab === "indents" ? "0 2px 8px rgba(27, 59, 90, 0.25)" : "none",
               transition: "all 0.15s ease",
             }}
             onClick={() => setActiveTab("indents")}
@@ -1096,9 +1096,9 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               fontSize: "0.875rem",
               fontWeight: 700,
               cursor: "pointer",
-              background: activeTab === "returns" ? "#00828a" : "transparent",
+              background: activeTab === "returns" ? "#1B3B5A" : "transparent",
               color: activeTab === "returns" ? "#ffffff" : "#475569",
-              boxShadow: activeTab === "returns" ? "0 2px 8px rgba(0, 130, 138, 0.25)" : "none",
+              boxShadow: activeTab === "returns" ? "0 2px 8px rgba(27, 59, 90, 0.25)" : "none",
               transition: "all 0.15s ease",
             }}
             onClick={() => setActiveTab("returns")}
@@ -1150,11 +1150,11 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
         <div
           style={{
             background: "#ffffff",
-            border: "1.5px solid #00828a",
+            border: "1.5px solid #1B3B5A",
             borderRadius: "14px",
             padding: "1.25rem 1.5rem",
             marginBottom: "1.5rem",
-            boxShadow: "0 4px 16px rgba(0, 130, 138, 0.08)",
+            boxShadow: "0 4px 16px rgba(27, 59, 90, 0.08)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
@@ -1164,14 +1164,14 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                   width: "52px",
                   height: "52px",
                   borderRadius: "12px",
-                  background: "linear-gradient(135deg, #00828a 0%, #0369a1 100%)",
+                  background: "linear-gradient(135deg, #1B3B5A 0%, #0369a1 100%)",
                   color: "#ffffff",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   fontWeight: 800,
                   fontSize: "1.35rem",
-                  boxShadow: "0 4px 10px rgba(0, 130, 138, 0.25)",
+                  boxShadow: "0 4px 10px rgba(27, 59, 90, 0.25)",
                 }}
               >
                 {selectedPatient.patient_name ? selectedPatient.patient_name.charAt(0).toUpperCase() : "P"}
@@ -1200,7 +1200,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                   </span>
                 </div>
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "6px" }}>
-                  <span style={{ fontSize: "0.8rem", background: "#f0fdfa", color: "#00828a", border: "1px solid #ccfbf1", padding: "2px 8px", borderRadius: "6px", fontWeight: 600 }}>
+                  <span style={{ fontSize: "0.8rem", background: "#f0fdfa", color: "#1B3B5A", border: "1px solid #ccfbf1", padding: "2px 8px", borderRadius: "6px", fontWeight: 600 }}>
                     UHID: <strong>{selectedPatient.patient_id}</strong>
                   </span>
                   {selectedPatient.ip_number && (
@@ -1291,7 +1291,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                         transition: "all 0.15s ease",
                       }}
                       onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = "#00828a";
+                        e.currentTarget.style.borderColor = "#1B3B5A";
                         e.currentTarget.style.background = "#f0fdfa";
                       }}
                       onMouseLeave={(e) => {
@@ -1313,7 +1313,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                           </span>
                         </div>
                       </div>
-                      <Button type="button" size="sm" style={{ background: "#00828a", borderColor: "#00828a", color: "#ffffff" }}>
+                      <Button type="button" size="sm" style={{ background: "#1B3B5A", borderColor: "#1B3B5A", color: "#ffffff" }}>
                         Select →
                       </Button>
                     </div>
@@ -1420,7 +1420,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                   <div
                     style={{
                       background: "#f0fdfa",
-                      border: "1.5px solid #00828a",
+                      border: "1.5px solid #1B3B5A",
                       borderRadius: "8px",
                       padding: "0.85rem 1rem",
                       marginBottom: "1rem",
@@ -1469,7 +1469,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                             padding: "0.4rem 0.65rem",
                             borderRadius: "6px",
                             border: "1px solid #cbd5e1",
-                            background: directQtyInput === String(num) ? "#00828a" : "#f8fafc",
+                            background: directQtyInput === String(num) ? "#1B3B5A" : "#f8fafc",
                             color: directQtyInput === String(num) ? "#ffffff" : "#334155",
                             fontWeight: 700,
                             fontSize: "0.8rem",
@@ -1487,7 +1487,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                             padding: "0.4rem 0.65rem",
                             borderRadius: "6px",
                             border: "1px solid #cbd5e1",
-                            background: directQtyInput === String(selectedStockBatch.qty_available) ? "#00828a" : "#f8fafc",
+                            background: directQtyInput === String(selectedStockBatch.qty_available) ? "#1B3B5A" : "#f8fafc",
                             color: directQtyInput === String(selectedStockBatch.qty_available) ? "#ffffff" : "#334155",
                             fontWeight: 700,
                             fontSize: "0.8rem",
@@ -1579,8 +1579,8 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                   className="primary"
                   style={{
                     width: "100%",
-                    background: "#00828a",
-                    borderColor: "#00828a",
+                    background: "#1B3B5A",
+                    borderColor: "#1B3B5A",
                     fontWeight: 800,
                     padding: "0.75rem",
                   }}
@@ -1698,9 +1698,9 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                           fontSize: "0.75rem",
                           fontWeight: 700,
                           cursor: "pointer",
-                          border: directStockSource === "CASH" ? "1.5px solid #00828a" : "1px solid #cbd5e1",
+                          border: directStockSource === "CASH" ? "1.5px solid #1B3B5A" : "1px solid #cbd5e1",
                           background: directStockSource === "CASH" ? "#f0fdfa" : "#ffffff",
-                          color: directStockSource === "CASH" ? "#00828a" : "#64748b",
+                          color: directStockSource === "CASH" ? "#1B3B5A" : "#64748b",
                         }}
                         onClick={() => setDirectStockSource("CASH")}
                       >
@@ -1714,9 +1714,9 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                           fontSize: "0.75rem",
                           fontWeight: 700,
                           cursor: "pointer",
-                          border: directStockSource === "INSURANCE" ? "1.5px solid #00828a" : "1px solid #cbd5e1",
+                          border: directStockSource === "INSURANCE" ? "1.5px solid #1B3B5A" : "1px solid #cbd5e1",
                           background: directStockSource === "INSURANCE" ? "#f0fdfa" : "#ffffff",
-                          color: directStockSource === "INSURANCE" ? "#00828a" : "#64748b",
+                          color: directStockSource === "INSURANCE" ? "#1B3B5A" : "#64748b",
                         }}
                         onClick={() => setDirectStockSource("INSURANCE")}
                         disabled={!isInsuredAdmission}
@@ -1744,7 +1744,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
 
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
                     <span style={{ fontSize: "1rem", fontWeight: 800, color: "#0f172a" }}>Grand Total:</span>
-                    <span style={{ fontSize: "1.35rem", fontWeight: 800, color: "#00828a" }}>
+                    <span style={{ fontSize: "1.35rem", fontWeight: 800, color: "#1B3B5A" }}>
                       ₹{cartTotals.grandTotal.toFixed(2)}
                     </span>
                   </div>
@@ -1754,8 +1754,8 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                     className="primary"
                     style={{
                       width: "100%",
-                      background: "#00828a",
-                      borderColor: "#00828a",
+                      background: "#1B3B5A",
+                      borderColor: "#1B3B5A",
                       fontWeight: 800,
                       padding: "0.85rem",
                       fontSize: "1rem",
@@ -1791,7 +1791,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                   fontSize: "0.8rem",
                   fontWeight: 700,
                   cursor: "pointer",
-                  background: statusFilter === st ? "#00828a" : "#f1f5f9",
+                  background: statusFilter === st ? "#1B3B5A" : "#f1f5f9",
                   color: statusFilter === st ? "#ffffff" : "#475569",
                 }}
                 onClick={() => setStatusFilter(st)}
@@ -1804,7 +1804,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                 type="button"
                 className="primary"
                 size="sm"
-                style={{ background: "#00828a", borderColor: "#00828a", fontWeight: 700 }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A", fontWeight: 700 }}
                 onClick={openNewOrderModal}
               >
                 + New Medication Order
@@ -1912,7 +1912,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                                       <Button
                                         type="button"
                                         size="sm"
-                                        style={{ background: "#00828a", borderColor: "#00828a", color: "#ffffff", fontWeight: 700 }}
+                                        style={{ background: "#1B3B5A", borderColor: "#1B3B5A", color: "#ffffff", fontWeight: 700 }}
                                         onClick={() => handleOpenIssueModal(ind, it)}
                                       >
                                         Issue Medicine
@@ -1992,7 +1992,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
             <Button
               type="button"
               className="primary"
-              style={{ background: "#00828a", borderColor: "#00828a", fontWeight: 700 }}
+              style={{ background: "#1B3B5A", borderColor: "#1B3B5A", fontWeight: 700 }}
               onClick={handleSearchIpdSales}
               disabled={loadingSales}
             >
@@ -2061,7 +2061,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
 
           {/* Return Processing Box */}
           {returnItem && (
-            <div style={{ background: "#f8fafc", border: "1.5px solid #00828a", borderRadius: "10px", padding: "1.25rem", maxWidth: "550px" }}>
+            <div style={{ background: "#f8fafc", border: "1.5px solid #1B3B5A", borderRadius: "10px", padding: "1.25rem", maxWidth: "550px" }}>
               <h4 style={{ margin: "0 0 0.5rem 0", color: "#0f172a" }}>
                 Process Return for: <strong>{returnItem.medicine_name}</strong>
               </h4>
@@ -2099,7 +2099,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                 <Button
                   type="button"
                   className="primary"
-                  style={{ background: "#00828a", borderColor: "#00828a" }}
+                  style={{ background: "#1B3B5A", borderColor: "#1B3B5A" }}
                   disabled={returnSubmitting}
                   onClick={handleProcessIpdReturn}
                 >
@@ -2137,7 +2137,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
 
             {/* Chosen Batch Display */}
             {chosenBatch ? (
-              <div style={{ background: "#f0fdfa", border: "1.5px solid #00828a", borderRadius: "8px", padding: "0.85rem 1rem", marginBottom: "1rem" }}>
+              <div style={{ background: "#f0fdfa", border: "1.5px solid #1B3B5A", borderRadius: "8px", padding: "0.85rem 1rem", marginBottom: "1rem" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <div>
                     <div style={{ fontWeight: 800, color: "#0f766e", fontSize: "0.95rem" }}>
@@ -2171,7 +2171,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                 </label>
                 <button
                   type="button"
-                  style={{ background: "none", border: "none", color: "#00828a", fontSize: "0.8rem", fontWeight: 700, cursor: "pointer" }}
+                  style={{ background: "none", border: "none", color: "#1B3B5A", fontSize: "0.8rem", fontWeight: 700, cursor: "pointer" }}
                   onClick={() => setShowSubstitutePicker(!showSubstitutePicker)}
                 >
                   {showSubstitutePicker ? "Hide Stock Search ▲" : "Search All In-Stock Batches ▼"}
@@ -2194,7 +2194,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                           style={{
                             padding: "0.5rem 0.75rem",
                             borderRadius: "6px",
-                            border: chosenBatch?.id === b.id ? "2px solid #00828a" : "1px solid #e2e8f0",
+                            border: chosenBatch?.id === b.id ? "2px solid #1B3B5A" : "1px solid #e2e8f0",
                             background: chosenBatch?.id === b.id ? "#f0fdfa" : "#ffffff",
                             cursor: "pointer",
                             display: "flex",
@@ -2247,7 +2247,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                         padding: "0.4rem 0.65rem",
                         borderRadius: "6px",
                         border: "1px solid #cbd5e1",
-                        background: issueQtyInput === String(num) ? "#00828a" : "#f8fafc",
+                        background: issueQtyInput === String(num) ? "#1B3B5A" : "#f8fafc",
                         color: issueQtyInput === String(num) ? "#ffffff" : "#334155",
                         fontWeight: 700,
                         fontSize: "0.8rem",
@@ -2265,7 +2265,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                         padding: "0.4rem 0.65rem",
                         borderRadius: "6px",
                         border: "1px solid #cbd5e1",
-                        background: issueQtyInput === String(chosenBatch.qty_available) ? "#00828a" : "#f8fafc",
+                        background: issueQtyInput === String(chosenBatch.qty_available) ? "#1B3B5A" : "#f8fafc",
                         color: issueQtyInput === String(chosenBatch.qty_available) ? "#ffffff" : "#334155",
                         fontWeight: 700,
                         fontSize: "0.8rem",
@@ -2290,7 +2290,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               <Button
                 type="button"
                 className="primary"
-                style={{ background: "#00828a", borderColor: "#00828a", fontWeight: 700 }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A", fontWeight: 700 }}
                 disabled={submittingIssue || !chosenBatch || !issueQtyInput || parseInt(issueQtyInput) <= 0}
                 onClick={handleConfirmIssue}
               >
@@ -2336,7 +2336,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
                   Date & Time: <strong>{dispensedSlipData.dispensed_at}</strong>
                 </div>
                 <div>
-                  Total Amount: <strong style={{ color: "#00828a" }}>₹{dispensedSlipData.total_amount.toFixed(2)}</strong>
+                  Total Amount: <strong style={{ color: "#1B3B5A" }}>₹{dispensedSlipData.total_amount.toFixed(2)}</strong>
                 </div>
               </div>
 
@@ -2360,7 +2360,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               <Button
                 type="button"
                 className="primary"
-                style={{ background: "#00828a", borderColor: "#00828a", fontWeight: 700 }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A", fontWeight: 700 }}
                 onClick={handlePrintDispenseSlip}
               >
                 🖨️ Print Issue Slip
@@ -2594,7 +2594,7 @@ export default function PharmacyIpDispense({ setNotice, onNavigate }: Props) {
               <Button
                 type="button"
                 className="primary"
-                style={{ background: "#00828a", borderColor: "#00828a", fontWeight: 700 }}
+                style={{ background: "#1B3B5A", borderColor: "#1B3B5A", fontWeight: 700 }}
                 disabled={savingOrder}
                 onClick={submitOrder}
               >

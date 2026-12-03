@@ -1103,7 +1103,7 @@ export default function ReadmitPage({ onSelect, setNotice, onReadmitComplete, oc
                         <span className="label-text">Discount (%)</span>
                         <Input value={discountPercent} onChange={(event) => setDiscountPercent(cleanPercent(event.target.value))} placeholder="0" inputMode="decimal" aria-label="Discount percent" disabled={!(Number(reviewFee) > 0)} />
                         {Number(reviewFee) > 0 && (
-                          <span style={{ display: "block", marginTop: 4, fontSize: 12, fontWeight: 700, color: "#00828a" }}>
+                          <span style={{ display: "block", marginTop: 4, fontSize: 12, fontWeight: 700, color: "#1B3B5A" }}>
                             {feeCalc.pct > 0 ? `${formatRupees(feeCalc.gross)} − ${feeCalc.pct}% = ` : ""}Payable {formatRupees(feeCalc.net)}
                           </span>
                         )}

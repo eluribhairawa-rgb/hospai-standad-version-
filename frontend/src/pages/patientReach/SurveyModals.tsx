@@ -74,7 +74,7 @@ function PatientPicker({
               >
                 <input type={multi ? "checkbox" : "radio"} checked={checked} onChange={() => toggle(p.patient_id)} onClick={(e) => e.stopPropagation()} style={{ width: "16px", height: "16px", margin: 0, padding: 0 }} />
                 <span style={{ fontWeight: 700, color: "#1e293b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={patientFullName(p)}>{patientFullName(p)}</span>
-                <span style={{ color: "#00828a", fontWeight: 600, whiteSpace: "nowrap" }}>{p.patient_id}</span>
+                <span style={{ color: "#1B3B5A", fontWeight: 600, whiteSpace: "nowrap" }}>{p.patient_id}</span>
                 <span style={{ color: "#64748b", whiteSpace: "nowrap" }}>{p.phone || p.family_mobile || "No mobile"}</span>
                 <span style={{ textAlign: "right", fontSize: "11px", fontWeight: 700, color: p.is_inpatient ? "#0369a1" : "#475569" }}>{p.is_inpatient ? "IPD" : "OPD"}</span>
               </div>
@@ -705,7 +705,7 @@ export function SurveyDetailModal({
       .map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a.question_text)}</td><td>${esc(a.category || "")}</td><td><strong>${esc(answerText(a))}</strong></td></tr>`)
       .join("");
     printViaIframe(`<!doctype html><html><head><meta charset="utf-8"><title>Survey Response - ${esc(req.patient_name)}</title>
-      <style>body{font-family:Arial,sans-serif;color:#1e293b;font-size:13px;padding:24px}h1{font-size:20px;color:#00828a;margin:0 0 4px}
+      <style>body{font-family:Arial,sans-serif;color:#1e293b;font-size:13px;padding:24px}h1{font-size:20px;color:#1B3B5A;margin:0 0 4px}
       table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;font-size:12px}th{background:#f1f5f9}
       .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;margin-top:12px}</style></head><body>
       <h1>Patient Feedback - ${esc(req.template_name)}</h1>
