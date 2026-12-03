@@ -18140,3 +18140,34 @@ label,
   outline: 2px solid #1b3b5a;
   outline-offset: 2px;
 }
+
+/* Unified Clinical Slate & Navy hover effect for display cards across all modules */
+.stat-card,
+.diag-stat-card,
+.dashboard-kpi-card,
+.kpi-cards-row .kpi-card,
+.prai-kpi-card,
+.pharm-ov-kpi-card,
+.pharmacy-kpi-card,
+.pharmacy-overview-stat-card,
+.pharmacy-kpi-card-styled,
+.analysis-kpi-tile,
+.billing-kpi-card {
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out, border-color 120ms ease-out !important;
+}
+
+.stat-card:hover,
+.diag-stat-card:hover,
+.dashboard-kpi-card:hover,
+.kpi-cards-row .kpi-card:hover,
+.prai-kpi-card:hover,
+.pharm-ov-kpi-card:hover,
+.pharmacy-kpi-card:hover,
+.pharmacy-overview-stat-card:hover,
+.pharmacy-kpi-card-styled:hover,
+.analysis-kpi-tile:hover,
+.billing-kpi-card:hover {
+  transform: translateY(-2px) !important;
+  border-color: #1B3B5A !important;
+  box-shadow: 0 8px 20px rgba(15, 29, 46, 0.08) !important;
+}

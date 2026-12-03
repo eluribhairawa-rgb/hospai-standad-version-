@@ -425,10 +425,11 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
                 <button
                   key={key}
                   type="button"
+                  className="pharmacy-kpi-card"
                   onClick={() => setSalesCard(active && key !== "all" ? "all" : key)}
                   aria-pressed={active}
                   title={`Show ${label.toLowerCase()} records`}
-                  style={{ background: bg, padding: "1.25rem", borderRadius: "10px", border: active ? `2px solid ${color}` : `1px solid ${border}`, textAlign: "left", cursor: "pointer", font: "inherit", boxShadow: active ? "0 2px 8px rgba(15,23,42,0.12)" : "none", transition: "box-shadow .15s" }}
+                  style={{ background: bg, padding: "1.25rem", borderRadius: "10px", border: active ? `2px solid ${color}` : `1px solid ${border}`, textAlign: "left", cursor: "pointer", font: "inherit", boxShadow: active ? "0 2px 8px rgba(15,23,42,0.12)" : "none" }}
                 >
                   <div style={{ fontSize: "0.8rem", color: labColor, fontWeight: 700, textTransform: "uppercase" }}>{label}</div>
                   <div style={{ fontSize: "1.6rem", fontWeight: 800, color, marginTop: "4px" }}>{value}</div>
@@ -534,6 +535,7 @@ export default function PharmacyReports({ setNotice, onNavigate }: Props) {
                 <button
                   key={key}
                   type="button"
+                  className="pharmacy-kpi-card"
                   onClick={() => setInvCard(active ? "all" : key)}
                   aria-pressed={active}
                   title="Show the stock behind this figure"

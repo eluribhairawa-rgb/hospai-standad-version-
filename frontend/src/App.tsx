@@ -72,7 +72,7 @@ import PreBookingPage from "./pages/PreBookingPage";
 import HospitalBrand from "./components/HospitalBrand";
 import { API_BASE, EMPTY_PATIENT_FORM, EMPTY_STATS, LEGACY_MODULE_EXPANSIONS, NAV_ITEMS, PAGE_MODULE_MAP } from "./lib/constants";
 import { apiFetch, getHospitalCode, reportError, setHospitalCode } from "./lib/api";
-import { canViewHospitalOverview, getScopedDoctor, isNurseUser } from "./lib/access";
+import { canViewHospitalOverview, getScopedDoctor, isDoctorUser, isNurseUser } from "./lib/access";
 import { resolvePermissions } from "./lib/format";
 import type { DashboardAnalytics, HospitalSummary, Notice, Patient, Stats, User } from "./types";
 import { downloadExportBlob } from "./lib/exportShare";
@@ -606,6 +606,7 @@ function App() {
   const isAdmin = hasPermission("admin.use");
   const hasModuleAccess = (moduleId?: import("./types").ModuleId) => {
     if (!moduleId || isAdmin) return true;
+    if (moduleId === "dashboard" && isDoctorUser(user)) return true;
     const assigned = new Set(user?.module_access || []);
     if (assigned.has(moduleId)) return true;
     if (moduleId === "finance" && assigned.has("accounts")) return true;
@@ -627,7 +628,7 @@ function App() {
   };
   const sidebarNavItems = useMemo(
     () => NAV_ITEMS.filter((item) => item.id !== "settings" && !item.hidden && canAccessNavItem(item.id, item.permission, item.module)),
-    [permissions, user?.module_access, isAdmin]
+    [permissions, user?.module_access, user?.job_role, isAdmin]
   );
   const sidebarGroups = useMemo(() => {
     const groups: Array<{ key: string; label: string; items: typeof sidebarNavItems }> = [
@@ -682,7 +683,7 @@ function App() {
       const navItem = NAV_ITEMS.find((item) => item.id === candidate);
       if (!navItem) continue;
       const assigned = new Set(currentUser?.module_access || []);
-      const moduleAllowed = currentUser?.user_type === "super_admin" || currentUser?.user_type === "admin" || !navItem.module || assigned.has(navItem.module) || (navItem.module === "finance" && assigned.has("accounts")) || (navItem.module === "laboratory" && assigned.has("lab" as any)) || (navItem.module === "lab-diagnostics" && (assigned.has("laboratory") || assigned.has("lab" as any) || assigned.has("diag" as any) || assigned.has("lab-diagnostics")));
+      const moduleAllowed = currentUser?.user_type === "super_admin" || currentUser?.user_type === "admin" || !navItem.module || assigned.has(navItem.module) || (navItem.module === "dashboard" && isDoctorUser(currentUser)) || (navItem.module === "finance" && assigned.has("accounts")) || (navItem.module === "laboratory" && assigned.has("lab" as any)) || (navItem.module === "lab-diagnostics" && (assigned.has("laboratory") || assigned.has("lab" as any) || assigned.has("diag" as any) || assigned.has("lab-diagnostics")));
       if (moduleAllowed && (!navItem.permission || currentPermissions.includes(navItem.permission))) {
         return candidate;
       }
@@ -1613,7 +1614,7 @@ function App() {
           <span className="mobile-top-bar-title">HospAI</span>
         </div>
         <Container size="full">
-        {!["dashboard", "analytics", "patients", "doctors-history", "diag-overview", "doctor-prescription", "op-queue-management", "add", "pre-booking", "ip-admission", "patient-journey", "discharge-summary", "patient-reach-ai", "bed-management", "inpatient-patients"].includes(page) && !page.startsWith("pharmacy-") && !isBillingRoute && !page.startsWith("reach-") && (
+        {!["dashboard", "analytics", "patients", "doctors-history", "diag-overview", "doctor-prescription", "op-queue-management", "add", "pre-booking", "ip-admission", "patient-journey", "discharge-summary", "patient-reach-ai", "bed-management", "inpatient-patients", "employees"].includes(page) && !page.startsWith("pharmacy-") && !isBillingRoute && !page.startsWith("reach-") && (
           <header className="topbar module-unified-topbar">
             <div className="module-topbar-breadcrumb-row">
               <div className="module-topbar-breadcrumb">

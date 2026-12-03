@@ -6079,6 +6079,11 @@ def list_inventory_items(db, stock_source=None):
         base = """
             SELECT pi.*, 
                    COALESCE(m.reorder_level, pi.reorder_level, 10) AS master_reorder_level,
+                   COALESCE(NULLIF(pi.unit_type, ''), NULLIF(m.unit, ''), NULLIF(m.dosage_form, ''), NULLIF(m.category, ''), 'Tablet') AS effective_unit_type,
+                   m.unit AS medicine_unit,
+                   m.dosage_form AS medicine_dosage_form,
+                   m.category AS medicine_category,
+                   COALESCE((SELECT gri.pack_size FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), '') AS pack_size,
                    COALESCE(ps_batch.supplier_name, ps_po.supplier_name, ps_pr.supplier_name, ps_def.supplier_name) AS supplier_name,
                    COALESCE(ps_batch.phone, ps_po.phone, ps_pr.phone, ps_def.phone) AS supplier_phone,
                    CASE WHEN ps_batch.phone IS NOT NULL THEN ps_batch.phone_country_code
@@ -6087,7 +6092,10 @@ def list_inventory_items(db, stock_source=None):
                         ELSE ps_def.phone_country_code END AS supplier_phone_country_code,
                    COALESCE(ps_batch.contact_person, ps_po.contact_person, ps_pr.contact_person, ps_def.contact_person) AS supplier_contact_person
             FROM pharmacy_inventory pi
-            LEFT JOIN medicines m ON m.id = pi.medicine_id
+            LEFT JOIN medicines m ON m.id = COALESCE(
+                pi.medicine_id,
+                (SELECT m2.id FROM medicines m2 WHERE LOWER(m2.name) = LOWER(pi.medicine_name) ORDER BY m2.id DESC LIMIT 1)
+            )
             LEFT JOIN pharmacy_suppliers ps_batch ON ps_batch.id = pi.supplier_id
             LEFT JOIN (
                 SELECT pp.medicine_name, pp.supplier_id,
@@ -6430,7 +6438,8 @@ def verify_goods_receipt(db, grn_id, actor=None):
             item_source = item["stock_source"] or grn["stock_source"]
             purchase_price = float(item["purchase_price"] or 0)
             mrp = float(item["mrp"] or 0)
-            unit_price = mrp if mrp > 0 else purchase_price
+            selling_price = float(item["selling_price"] or 0) if "selling_price" in item.keys() else 0.0
+            unit_price = selling_price if selling_price > 0 else (mrp if mrp > 0 else purchase_price)
 
             if item_source not in ("CASH", "INSURANCE"):
                 raise ValueError(f"Goods-receipt line for {item['medicine_name']} has no valid stock_source.")

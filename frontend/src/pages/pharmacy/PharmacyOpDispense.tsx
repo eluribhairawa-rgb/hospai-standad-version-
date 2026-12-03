@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { Button, Input, Modal } from "../../components/ui";
 import PatientSearchPicker from "../../components/PatientSearchPicker";
@@ -29,6 +29,12 @@ type StockBatch = {
   qty_available: number;
   unit_price: number;
   mrp?: number;
+  unit_type?: string;
+  effective_unit_type?: string;
+  medicine_unit?: string;
+  medicine_dosage_form?: string;
+  medicine_category?: string;
+  pack_size?: string;
   stock_source: "CASH" | "INSURANCE";
   gst_rate?: number;
 };
@@ -42,12 +48,41 @@ type CartItem = {
   expiry_date?: string;
   available_qty: number;
   quantity: number;
+  base_unit_price: number;
   unit_price: number;
   mrp: number;
+  batch_unit_type: string;
+  sell_unit: string;
+  units_per_pack: number;
   discount_percent: number;
   gst_rate: number;
   stock_source: "CASH" | "INSURANCE";
 };
+
+function parsePackUnits(packSize?: string): number {
+  const s = (packSize || "").trim();
+  if (!s) return 10;
+  const xMatch = s.match(/x\s*(\d+)/i);
+  if (xMatch) {
+    const n = parseInt(xMatch[1], 10);
+    if (n > 0) return n;
+  }
+  const numMatch = s.match(/(\d+)/);
+  if (numMatch) {
+    const n = parseInt(numMatch[1], 10);
+    if (n > 0) return n;
+  }
+  return 10;
+}
+
+function calcEffectiveUnitPrice(baseUnitPrice: number, batchUnitType: string, sellUnit: string, unitsPerPack: number): number {
+  const pack = Math.max(1, unitsPerPack || 10);
+  const b = (batchUnitType || "Tablet").trim().toLowerCase();
+  const s = (sellUnit || b).trim().toLowerCase();
+  if (b === "strip" && s === "tablet") return Number((baseUnitPrice / pack).toFixed(2));
+  if (b === "tablet" && s === "strip") return Number((baseUnitPrice * pack).toFixed(2));
+  return baseUnitPrice;
+}
 
 type DispenseResult = {
   invoice_id?: number;
@@ -166,6 +201,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
 
   // Stock Batches cache
   const [allBatches, setAllBatches] = useState<StockBatch[]>([]);
+  const [settingsDosageForms, setSettingsDosageForms] = useState<string[]>([]);
   const [loadingBatches, setLoadingBatches] = useState(false);
 
   // Medicine Search & Barcode
@@ -289,6 +325,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
     patientId: string;
     lines: { name: string; needed: number; batchIds: number[] }[];
   } | null>(null);
+  const [rxPanelCollapsed, setRxPanelCollapsed] = useState(false);
+  const cartSectionRef = useRef<HTMLDivElement | null>(null);
 
   const loadIncomingRx = async (background = false) => {
     setLoadingIncomingRx(true);
@@ -353,6 +391,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
       for (const batch of usable) {
         if (remaining <= 0) break;
         const take = Math.min(batch.qty_available, remaining);
+        const batchUnit = batch.effective_unit_type || batch.unit_type || batch.medicine_unit || batch.medicine_dosage_form || batch.medicine_category || "Tablet";
+        const basePrice = batch.unit_price || 0;
         newCart.push({
           batch_id: batch.id,
           medicine_id: batch.medicine_id,
@@ -362,8 +402,12 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           expiry_date: batch.expiry_date,
           available_qty: batch.qty_available,
           quantity: take,
-          unit_price: batch.unit_price || 0,
-          mrp: batch.mrp || batch.unit_price || 0,
+          base_unit_price: basePrice,
+          unit_price: basePrice,
+          mrp: batch.mrp || basePrice,
+          batch_unit_type: batchUnit,
+          sell_unit: batchUnit,
+          units_per_pack: parsePackUnits(batch.pack_size),
           discount_percent: 0,
           gst_rate: batch.gst_rate || 12,
           stock_source: batch.stock_source || "CASH",
@@ -379,6 +423,10 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
     setSelectedPatient(patient);
     setCart(newCart);
     setLoadedRx({ id: rx.id, patientId: rx.patient_id, lines });
+    setRxPanelCollapsed(true);
+    window.setTimeout(() => {
+      cartSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
 
     const issues = [
       unavailable.length ? `Not available: ${unavailable.join(", ")}` : "",
@@ -430,6 +478,11 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
 
   useEffect(() => {
     void loadStock();
+    apiFetch<{ dosage_forms?: string[] }>("/api/pharmacy/settings")
+      .then((res) => {
+        if (Array.isArray(res?.dosage_forms)) setSettingsDosageForms(res.dosage_forms);
+      })
+      .catch(() => {});
     const saved = localStorage.getItem("selected_pharmacy_patient");
     if (saved) {
       localStorage.removeItem("selected_pharmacy_patient");
@@ -498,8 +551,12 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           expiry_date: selectedBatch.expiry_date,
           available_qty: selectedBatch.qty_available,
           quantity: qty,
+          base_unit_price: selectedBatch.unit_price || 0,
           unit_price: selectedBatch.unit_price || 0,
           mrp: selectedBatch.mrp || selectedBatch.unit_price || 0,
+          batch_unit_type: selectedBatch.effective_unit_type || selectedBatch.unit_type || selectedBatch.medicine_unit || selectedBatch.medicine_dosage_form || selectedBatch.medicine_category || "Tablet",
+          sell_unit: selectedBatch.effective_unit_type || selectedBatch.unit_type || selectedBatch.medicine_unit || selectedBatch.medicine_dosage_form || selectedBatch.medicine_category || "Tablet",
+          units_per_pack: parsePackUnits(selectedBatch.pack_size),
           discount_percent: 0,
           gst_rate: selectedBatch.gst_rate || 12,
           stock_source: selectedBatch.stock_source || "CASH",
@@ -522,12 +579,30 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
   const handleUpdateCartQty = (index: number, qty: number) => {
     if (qty < 0 || Number.isNaN(qty)) return;
     const item = cart[index];
-    if (qty > item.available_qty) {
-      setNotice({ type: "warning", message: `Quantity cannot exceed available stock (${item.available_qty})` });
+    const maxAllowed =
+      item.batch_unit_type.toLowerCase() === "strip" && item.sell_unit.toLowerCase() === "tablet"
+        ? item.available_qty * Math.max(1, item.units_per_pack)
+        : item.available_qty;
+    if (qty > maxAllowed) {
+      setNotice({ type: "warning", message: `Quantity cannot exceed available stock (${maxAllowed} ${item.sell_unit}(s))` });
       return;
     }
     const updated = [...cart];
-    updated[index].quantity = qty;
+    updated[index] = { ...item, quantity: qty };
+    setCart(updated);
+  };
+
+  const handleUpdateCartUnit = (index: number, nextSellUnit: string, nextPackUnits?: number) => {
+    const item = cart[index];
+    const pack = nextPackUnits !== undefined ? Math.max(1, nextPackUnits) : item.units_per_pack;
+    const nextPrice = calcEffectiveUnitPrice(item.base_unit_price, item.batch_unit_type, nextSellUnit, pack);
+    const updated = [...cart];
+    updated[index] = {
+      ...item,
+      sell_unit: nextSellUnit,
+      units_per_pack: pack,
+      unit_price: nextPrice,
+    };
     setCart(updated);
   };
 
@@ -1333,7 +1408,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           {/* Incoming doctor e-prescriptions with live stock status */}
           {saleMode === "internal" && (
             <div style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", marginBottom: "1.5rem", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", marginBottom: "0.85rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", marginBottom: rxPanelCollapsed ? 0 : "0.85rem" }}>
                 <div>
                   <h2 style={{ margin: "0 0 0.25rem 0", fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
                     Incoming e-Prescriptions {incomingRx.length > 0 && (
@@ -1344,17 +1419,26 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                     Prescriptions sent by doctors from Doctor Prescription. Stock status is live from pharmacy inventory.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  style={{ padding: "0.35rem 0.85rem", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#1B3B5A", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
-                  onClick={() => { void loadIncomingRx(); void loadStock(); }}
-                  disabled={loadingIncomingRx}
-                >
-                  {loadingIncomingRx ? "Refreshing..." : "🔄 Refresh"}
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <button
+                    type="button"
+                    style={{ padding: "0.35rem 0.85rem", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#1B3B5A", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+                    onClick={() => setRxPanelCollapsed((prev) => !prev)}
+                  >
+                    {rxPanelCollapsed ? "Show" : "Hide"}
+                  </button>
+                  <button
+                    type="button"
+                    style={{ padding: "0.35rem 0.85rem", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#1B3B5A", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+                    onClick={() => { void loadIncomingRx(); void loadStock(); }}
+                    disabled={loadingIncomingRx}
+                  >
+                    {loadingIncomingRx ? "Refreshing..." : "🔄 Refresh"}
+                  </button>
+                </div>
               </div>
 
-              {incomingRx.length === 0 ? (
+              {!rxPanelCollapsed && (incomingRx.length === 0 ? (
                 <div style={{ padding: "1rem", textAlign: "center", color: "#94a3b8", fontSize: "0.875rem", border: "1px dashed #e2e8f0", borderRadius: "8px" }}>
                   {loadingIncomingRx ? "Loading e-prescriptions..." : "No pending e-prescriptions. They appear here when a doctor completes a consultation with \"Send electronic Rx to Pharmacy OP Dispense\" checked."}
                 </div>
@@ -1452,7 +1536,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                     );
                   })}
                 </div>
-              )}
+              ))}
             </div>
           )}
 
@@ -1617,7 +1701,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
           {/* Main Dispensing Grid */}
           <div style={{ display: "grid", gridTemplateColumns: "1.8fr 1.2fr", gap: "1.5rem", alignItems: "start" }}>
             {/* Left: Section 2 - Select Medicines & Cart Table */}
-            <div style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", marginBottom: "1.5rem", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+            <div ref={cartSectionRef} style={{ background: "#ffffff", borderRadius: "10px", padding: "1.25rem", border: "1px solid #e2e8f0", marginBottom: "1.5rem", boxShadow: "0 1px 3px rgba(0,0,0,0.05)", scrollMarginTop: "16px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
                 <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
                   2. Select Medicines (FEFO Recommended)
@@ -1777,6 +1861,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                         <th style={{ padding: "0.5rem" }}>Medicine Name</th>
                         <th style={{ padding: "0.5rem" }}>Batch No.</th>
                         <th style={{ padding: "0.5rem" }}>Exp Date</th>
+                        <th style={{ padding: "0.5rem" }}>Unit</th>
                         <th style={{ padding: "0.5rem", textAlign: "right" }}>Unit Price (₹)</th>
                         <th style={{ padding: "0.5rem", width: "70px", textAlign: "center" }}>Qty</th>
                         <th style={{ padding: "0.5rem", textAlign: "right" }}>Total (₹)</th>
@@ -1789,6 +1874,8 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                         const disc = basePrice * (item.discount_percent / 100);
                         const tax = (basePrice - disc) * (item.gst_rate / 100);
                         const lineTotal = basePrice - disc + tax;
+                        const isStripOrTab = ["strip", "tablet"].includes((item.batch_unit_type || "").toLowerCase());
+                        const isConverted = item.sell_unit.toLowerCase() !== item.batch_unit_type.toLowerCase();
 
                         return (
                           <tr key={item.batch_id} style={{ borderBottom: "1px solid #f1f5f9" }}>
@@ -1796,12 +1883,75 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
                             <td style={{ padding: "0.5rem", fontWeight: 600 }}>{item.medicine_name}</td>
                             <td style={{ padding: "0.5rem", color: "#64748b" }}>{item.batch_no}</td>
                             <td style={{ padding: "0.5rem", color: "#64748b" }}>{item.expiry_date || "N/A"}</td>
-                            <td style={{ padding: "0.5rem", textAlign: "right", color: "#334155" }}>₹{item.unit_price.toFixed(2)}</td>
+                            <td style={{ padding: "0.5rem" }}>
+                              {(() => {
+                                const unitOptions = Array.from(
+                                  new Set([
+                                    item.batch_unit_type,
+                                    ...(isStripOrTab ? ["Strip", "Tablet"] : []),
+                                    ...settingsDosageForms,
+                                  ].filter(Boolean))
+                                );
+                                return (
+                                  <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                                    <select
+                                      value={item.sell_unit}
+                                      onChange={(e) => handleUpdateCartUnit(idx, e.target.value)}
+                                      style={{
+                                        padding: "3px 6px",
+                                        borderRadius: "4px",
+                                        border: "1px solid #cbd5e1",
+                                        background: "#ffffff",
+                                        fontSize: "0.78rem",
+                                        fontWeight: 600,
+                                        color: "#0f172a",
+                                        maxWidth: "150px",
+                                      }}
+                                    >
+                                      {unitOptions.map((u) => (
+                                        <option key={u} value={u}>{u}</option>
+                                      ))}
+                                    </select>
+                                    {isConverted && isStripOrTab && (
+                                      <div style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "0.7rem", color: "#64748b" }}>
+                                        <span>Tabs/Strip:</span>
+                                        <input
+                                          type="number"
+                                          min={1}
+                                          value={item.units_per_pack}
+                                          onChange={(e) => handleUpdateCartUnit(idx, item.sell_unit, parseInt(e.target.value, 10) || 1)}
+                                          style={{
+                                            width: "42px",
+                                            padding: "1px 4px",
+                                            borderRadius: "4px",
+                                            border: "1px solid #cbd5e1",
+                                            fontSize: "0.72rem",
+                                            textAlign: "center",
+                                          }}
+                                        />
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
+                            </td>
+                            <td style={{ padding: "0.5rem", textAlign: "right", color: "#334155" }}>
+                              <div>₹{item.unit_price.toFixed(2)}</div>
+                              {isConverted && (
+                                <div style={{ fontSize: "0.68rem", color: "#64748b" }}>
+                                  per {item.sell_unit.toLowerCase()}
+                                </div>
+                              )}
+                            </td>
                             <td style={{ padding: "0.5rem", textAlign: "center" }}>
                               <input
                                 type="number"
                                 min={0}
-                                max={item.available_qty}
+                                max={
+                                  item.batch_unit_type.toLowerCase() === "strip" && item.sell_unit.toLowerCase() === "tablet"
+                                    ? item.available_qty * Math.max(1, item.units_per_pack)
+                                    : item.available_qty
+                                }
                                 value={item.quantity > 0 ? item.quantity : ""}
                                 placeholder=""
                                 onChange={(e) => {

@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Request, UploadFile
+from sqlalchemy import text
 from sqlalchemy.orm import Session
+import json
 import re
 
 from database import get_db
-from deps import require_permissions
+from deps import current_hospital_id, require_permissions
 from access_scope import patient_scope, filter_rows
 from common import rows_to_dicts, validate_required_fields, log_audit_event, client_ip
 import legacy_queries as lq
@@ -669,3 +671,139 @@ def emar_return(emar_id: int, request: Request, payload: dict = Body(...), db: S
 @emar_router.get("/admissions/{admission_id}/running-pharmacy-charges")
 def admission_running_pharmacy_charges(admission_id: int, db: Session = Depends(get_db), user: dict = Depends(require_permissions("billing.read"))):
     return lq.get_running_ipd_pharmacy_charges(db, admission_id)
+
+
+DEFAULT_DOSAGE_FORMS = [
+    "Tablets & Capsules",
+    "Syrups & Oral Suspensions",
+    "Injections & IV Fluids",
+    "Topical Creams & Ointments",
+    "Eye / Ear Drops",
+    "Inhalers & Sprays",
+]
+
+DEFAULT_STORE_LOCATIONS = [
+    {"name": "Main Central Pharmacy", "code": "PHARM-MAIN", "desc": "Ground floor outpatient & central dispensing"},
+    {"name": "Emergency Fast-Rack", "code": "RACK-EMERGENCY", "desc": "Crash cart & acute emergency drugs"},
+    {"name": "Cold Chain Storage (2°C - 8°C)", "code": "COLD-STORAGE", "desc": "Insulins, vaccines, and sera"},
+    {"name": "IPD Floor 2 Storage Cabinet", "code": "CAB-IPD-2", "desc": "Inpatient routine ward stock"},
+]
+
+
+def _ensure_pharmacy_settings_table(db: Session) -> None:
+    db.execute(text("""
+        CREATE TABLE IF NOT EXISTS pharmacy_settings (
+            hospital_id INTEGER NOT NULL DEFAULT 1,
+            key TEXT NOT NULL,
+            value TEXT NOT NULL,
+            updated_by TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (hospital_id, key)
+        )
+    """))
+    db.commit()
+
+
+def _load_pharmacy_settings(db: Session, hospital_id: int) -> dict:
+    _ensure_pharmacy_settings_table(db)
+    rows = db.execute(
+        text("SELECT key, value FROM pharmacy_settings WHERE hospital_id = :hid"),
+        {"hid": hospital_id},
+    ).fetchall()
+    data = {row[0]: row[1] for row in rows}
+    dosage_forms = DEFAULT_DOSAGE_FORMS
+    store_locations = DEFAULT_STORE_LOCATIONS
+    if "dosage_forms" in data:
+        try:
+            parsed = json.loads(data["dosage_forms"])
+            if isinstance(parsed, list):
+                dosage_forms = [str(x).strip() for x in parsed if str(x).strip()]
+        except Exception:
+            pass
+    if "store_locations" in data:
+        try:
+            parsed = json.loads(data["store_locations"])
+            if isinstance(parsed, list):
+                store_locations = [
+                    {
+                        "name": str(item.get("name") or "").strip(),
+                        "code": str(item.get("code") or "").strip().upper(),
+                        "desc": str(item.get("desc") or "").strip(),
+                    }
+                    for item in parsed
+                    if isinstance(item, dict) and str(item.get("name") or "").strip() and str(item.get("code") or "").strip()
+                ]
+        except Exception:
+            pass
+    return {"dosage_forms": dosage_forms, "store_locations": store_locations}
+
+
+@router.get("/settings")
+def pharmacy_settings_get(
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_permissions("pharmacy.read")),
+    hospital_id: int = Depends(current_hospital_id),
+):
+    return _load_pharmacy_settings(db, hospital_id)
+
+
+@router.put("/settings")
+def pharmacy_settings_update(
+    request: Request,
+    payload: dict = Body(...),
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_permissions("pharmacy.write")),
+    hospital_id: int = Depends(current_hospital_id),
+):
+    _ensure_pharmacy_settings_table(db)
+    username = user.get("username") or ""
+    if "dosage_forms" in payload:
+        raw_forms = payload.get("dosage_forms")
+        if not isinstance(raw_forms, list):
+            raise HTTPException(status_code=400, detail="dosage_forms must be a list")
+        cleaned_forms = []
+        seen = set()
+        for item in raw_forms:
+            val = str(item or "").strip()
+            if val and val.lower() not in seen:
+                seen.add(val.lower())
+                cleaned_forms.append(val)
+        db.execute(
+            text("""
+                INSERT INTO pharmacy_settings (hospital_id, key, value, updated_by, updated_at)
+                VALUES (:hid, 'dosage_forms', :val, :uname, CURRENT_TIMESTAMP)
+                ON CONFLICT (hospital_id, key) DO UPDATE
+                SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP
+            """),
+            {"hid": hospital_id, "val": json.dumps(cleaned_forms), "uname": username},
+        )
+    if "store_locations" in payload:
+        raw_locs = payload.get("store_locations")
+        if not isinstance(raw_locs, list):
+            raise HTTPException(status_code=400, detail="store_locations must be a list")
+        cleaned_locs = []
+        seen_codes = set()
+        for item in raw_locs:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or "").strip()
+            code = str(item.get("code") or "").strip().upper()
+            desc = str(item.get("desc") or "").strip()
+            if not name or not code:
+                raise HTTPException(status_code=400, detail="Each location must have a name and code")
+            if code in seen_codes:
+                raise HTTPException(status_code=400, detail=f"Duplicate location code: {code}")
+            seen_codes.add(code)
+            cleaned_locs.append({"name": name, "code": code, "desc": desc})
+        db.execute(
+            text("""
+                INSERT INTO pharmacy_settings (hospital_id, key, value, updated_by, updated_at)
+                VALUES (:hid, 'store_locations', :val, :uname, CURRENT_TIMESTAMP)
+                ON CONFLICT (hospital_id, key) DO UPDATE
+                SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP
+            """),
+            {"hid": hospital_id, "val": json.dumps(cleaned_locs), "uname": username},
+        )
+    db.commit()
+    log_audit_event(db, user, client_ip(request), "update", "pharmacy_settings", str(hospital_id), {})
+    return _load_pharmacy_settings(db, hospital_id)

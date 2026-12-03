@@ -1625,11 +1625,11 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                                 setGrnItems([{
                                   ...emptyGrnItem(),
                                   medicine_name: po.medicine_name,
-                                  received_qty: po.quantity,
-                                  unit_cost: po.unit_cost,
-                                  mrp: Math.round(po.unit_cost * 1.25),
-                                  selling_price: Math.round(po.unit_cost * 1.25),
-                                  gst_rate: 12,
+                                  received_qty: po.quantity || "",
+                                  unit_cost: po.unit_cost ? po.unit_cost : "",
+                                  mrp: po.unit_cost ? Math.round(po.unit_cost * 1.25) : "",
+                                  selling_price: po.unit_cost ? Math.round(po.unit_cost * 1.25) : "",
+                                  gst_rate: "",
                                   unit_type: "Tablet",
                                 }]);
                                 setActiveTab("grn");

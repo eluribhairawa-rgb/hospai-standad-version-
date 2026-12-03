@@ -1007,6 +1007,123 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     printViaIframe(slipHtml);
   };
 
+  const handlePrintPrescription = () => {
+    const target = lastRegisteredPatient || (patientId ? {
+      patientId,
+      name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+      age,
+      gender,
+      visitType,
+      doctor: selectedDoctor,
+      department: selectedDepartment,
+      chiefComplaint: symptoms.trim(),
+    } : null);
+
+    if (!target?.patientId) {
+      setNotice({ type: "warning", message: "Please register a patient first before printing the prescription." });
+      return;
+    }
+
+    const tokenPart = bookedAppointment?.tokenNo || (target as any).tokenNo;
+    const now = new Date();
+    const dateStr = now.toLocaleDateString("en-CA");
+    const timeStr = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }).toLowerCase();
+    const ageGender = `${target.age || "—"} / ${target.gender || "—"}`;
+    const deptText = escapeBrandText(String(target.department || selectedDepartment || "—"));
+    const docText = escapeBrandText(String(target.doctor || selectedDoctor || "—"));
+    const diagText = escapeBrandText(String((target as any).chiefComplaint || "").trim() || "Under Evaluation");
+
+    const rxHtml = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Prescription - ${escapeBrandText(target.patientId)}</title>
+  <style>
+    .hospai-shared-report-row {
+      display: none !important;
+    }
+    .rx-meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 28px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #181C1C;
+      margin-top: 6px;
+    }
+    .rx-meta-row {
+      display: grid;
+      grid-template-columns: 112px 12px 1fr;
+      align-items: baseline;
+    }
+    .rx-meta-lbl { font-weight: 700; color: #0F1D2E; }
+    .rx-meta-sep { color: #434C56; }
+    .rx-meta-val { color: #181C1C; word-break: break-word; }
+    .rx-divider {
+      border-top: 1px solid #D5DEE7;
+      margin: 12px 0 14px;
+    }
+    .rx-symbol {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 34px;
+      font-weight: 700;
+      color: #0F1D2E;
+      line-height: 1;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="rx-meta-grid">
+    <div class="rx-meta-row">
+      <span class="rx-meta-lbl">Patient Name</span>
+      <span class="rx-meta-sep">:</span>
+      <span class="rx-meta-val" style="font-weight: 700;">${escapeBrandText(target.name || "—")}</span>
+    </div>
+    <div class="rx-meta-row">
+      <span class="rx-meta-lbl">Date &amp; Time</span>
+      <span class="rx-meta-sep">:</span>
+      <span class="rx-meta-val">${dateStr} • ${timeStr}</span>
+    </div>
+    <div class="rx-meta-row">
+      <span class="rx-meta-lbl">UHID</span>
+      <span class="rx-meta-sep">:</span>
+      <span class="rx-meta-val" style="font-weight: 700;">${escapeBrandText(target.patientId)}</span>
+    </div>
+    <div class="rx-meta-row">
+      <span class="rx-meta-lbl">Token / Queue</span>
+      <span class="rx-meta-sep">:</span>
+      <span class="rx-meta-val">${tokenPart ? `#${escapeBrandText(String(tokenPart))}` : "OPD Walk-in"}</span>
+    </div>
+    <div class="rx-meta-row">
+      <span class="rx-meta-lbl">Age / Gender</span>
+      <span class="rx-meta-sep">:</span>
+      <span class="rx-meta-val">${escapeBrandText(ageGender)}</span>
+    </div>
+    <div class="rx-meta-row">
+      <span class="rx-meta-lbl">Doctor</span>
+      <span class="rx-meta-sep">:</span>
+      <span class="rx-meta-val" style="font-weight: 700;">${docText}</span>
+    </div>
+    <div class="rx-meta-row">
+      <span class="rx-meta-lbl">Department</span>
+      <span class="rx-meta-sep">:</span>
+      <span class="rx-meta-val">${deptText}</span>
+    </div>
+    <div class="rx-meta-row">
+      <span class="rx-meta-lbl">Diagnosis</span>
+      <span class="rx-meta-sep">:</span>
+      <span class="rx-meta-val" style="font-weight: 700;">${diagText}</span>
+    </div>
+  </div>
+  <div class="rx-divider"></div>
+  <div class="rx-symbol">℞</div>
+</body>
+</html>`;
+
+    printViaIframe(rxHtml);
+  };
+
   const handleShareWhatsAppSlip = () => {
     const target = lastRegisteredPatient || (patientId ? {
       patientId,
@@ -1797,6 +1914,22 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               </button>
               <button
                 type="button"
+                onClick={handlePrintPrescription}
+                style={{
+                  padding: "6px 14px",
+                  fontSize: "12.5px",
+                  fontWeight: 600,
+                  color: "#0F1D2E",
+                  background: "#ffffff",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "6px",
+                  cursor: "pointer",
+                }}
+              >
+                ℞ Print Prescription
+              </button>
+              <button
+                type="button"
                 onClick={handleShareWhatsAppSlip}
                 style={{
                   padding: "6px 14px",
@@ -2324,6 +2457,26 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
                   onClick={handlePrintSlip}
                 >
                   🖨 Print Token & Slip
+                </button>
+
+                <button
+                  type="button"
+                  style={{
+                    padding: "10px 20px",
+                    fontSize: "14px",
+                    fontWeight: 700,
+                    borderRadius: "8px",
+                    background: "#0F1D2E",
+                    color: "#ffffff",
+                    border: "none",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "8px",
+                  }}
+                  onClick={handlePrintPrescription}
+                >
+                  ℞ Print Prescription
                 </button>
 
                 <button

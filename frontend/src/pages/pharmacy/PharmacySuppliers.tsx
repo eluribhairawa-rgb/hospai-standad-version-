@@ -281,13 +281,17 @@ export default function PharmacySuppliers({ setNotice, onNavigate }: Props) {
   return (
     <div className="pharmacy-theme-page" style={{ padding: "1.5rem", maxWidth: "1400px", margin: "0 auto" }}>
       {/* Topbar / Breadcrumbs */}
-      <div className="pharmacy-topbar" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem", flexWrap: "wrap", gap: "1rem" }}>
-        <div className="pharmacy-breadcrumb" style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.875rem", color: "#64748b" }}>
-          <span style={{ cursor: "pointer", color: "#3b82f6", fontWeight: 600 }} onClick={() => window.history.back()}>HospAI</span>
-          <span>/</span>
-          <span style={{ cursor: "pointer", color: "#1B3B5A", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
-          <span>/</span>
-          <span style={{ color: "#0f172a", fontWeight: 700 }}>Suppliers</span>
+      <div className="pharmacy-topbar" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.25rem", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <div className="pharmacy-breadcrumb" style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.875rem", color: "#64748b", marginBottom: "4px" }}>
+            <span style={{ cursor: "pointer", color: "#3b82f6", fontWeight: 600 }} onClick={() => window.history.back()}>HospAI</span>
+            <span>/</span>
+            <span style={{ cursor: "pointer", color: "#1B3B5A", fontWeight: 600 }} onClick={() => onNavigate("pharmacy-overview")}>Pharmacy</span>
+            <span>/</span>
+            <span style={{ color: "#0f172a", fontWeight: 700 }}>Suppliers</span>
+          </div>
+          <h1 style={{ fontSize: "24px", fontWeight: 700, color: "#0f172a", margin: 0, lineHeight: 1.25 }}>Suppliers</h1>
+          <p style={{ fontSize: "13.5px", color: "#64748b", margin: "4px 0 0" }}>Manage pharmaceutical suppliers, contact details, and payment ledgers.</p>
         </div>
 
         <div style={{ display: "flex", gap: "0.5rem" }}>

@@ -12,6 +12,12 @@ export function isNurseUser(user: User | null | undefined): boolean {
   return ["nurs", "matron", "ward sister"].some((k) => job.includes(k));
 }
 
+/** Doctor staff (job title is "doctor"); always has access to their scoped RoleDashboard. */
+export function isDoctorUser(user: User | null | undefined): boolean {
+  if (!user || user.user_type === "admin" || user.user_type === "super_admin") return false;
+  return (user.job_role || "").trim().toLowerCase() === "doctor";
+}
+
 export function getScopedDoctor(user: User | null | undefined): string | null {
   if (!user || user.user_type === "admin" || user.user_type === "super_admin") return null;
   if ((user.job_role || "").trim().toLowerCase() !== "doctor") return null;
