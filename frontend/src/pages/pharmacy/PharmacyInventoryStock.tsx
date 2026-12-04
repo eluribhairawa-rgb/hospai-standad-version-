@@ -91,6 +91,10 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
   const [adjExpiryDate, setAdjExpiryDate] = useState<string>("");
   const [submittingAdj, setSubmittingAdj] = useState(false);
 
+  // Delete Batch Modal State
+  const [deleteTarget, setDeleteTarget] = useState<StockItem | null>(null);
+  const [deletingBatch, setDeletingBatch] = useState(false);
+
   // Physical Count State
   const [physicalCountMedicine, setPhysicalCountMedicine] = useState<StockItem | null>(null);
   const [countedQty, setCountedQty] = useState<number>(0);
@@ -281,6 +285,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       supplier_name?: string;
       supplier_phone?: string;
       supplier_contact_person?: string;
+      single_batch?: StockItem;
     }>();
 
     for (const item of filteredStock) {
@@ -307,6 +312,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
         supplier_name: item.supplier_name,
         supplier_phone: item.supplier_phone,
         supplier_contact_person: item.supplier_contact_person,
+        single_batch: item,
       };
 
       const itemLoose = item.loose_units || 0;
@@ -320,6 +326,9 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       }
       existing.returned_pending += item.qty_quarantine || 0;
       existing.batch_count += 1;
+      if (existing.batch_count > 1) {
+        existing.single_batch = undefined;
+      }
       existing.total_val += ((item.qty_available + itemLoose / pack) * (item.unit_price || 0));
       if (!existing.unit_type && item.unit_type) existing.unit_type = item.unit_type;
       if (!existing.manufacturer && item.manufacturer) existing.manufacturer = item.manufacturer;
@@ -402,6 +411,28 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       reportError(setNotice, err as any, "Adjustment failed");
     } finally {
       setSubmittingAdj(false);
+    }
+  };
+
+  const handleConfirmDeleteBatch = async () => {
+    if (!deleteTarget) return;
+    setDeletingBatch(true);
+    try {
+      await apiFetch(`/api/pharmacy/stock/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      setNotice({
+        type: "success",
+        message: `Deleted ${deleteTarget.medicine_name} (Batch: ${deleteTarget.batch_no || "-"}) from inventory.`,
+      });
+      setDeleteTarget(null);
+      void loadStock();
+      void loadLedger();
+      void loadPatientReturns();
+    } catch (err) {
+      reportError(setNotice, err as any, "Failed to delete stock batch");
+    } finally {
+      setDeletingBatch(false);
     }
   };
 
@@ -620,6 +651,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "right" }}>Stock Value</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Earliest Expiry</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Stock Status</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "right" }}>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -685,6 +717,35 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                         >
                           {isOut ? "Out of Stock" : (isLow ? "Low Stock" : "In Stock")}
                         </span>
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "right" }}>
+                        <button
+                          type="button"
+                          style={{
+                            padding: "3px 10px",
+                            fontSize: "0.75rem",
+                            fontWeight: 600,
+                            borderRadius: "6px",
+                            border: "1px solid #fecaca",
+                            background: "#fef2f2",
+                            color: "#dc2626",
+                            cursor: "pointer",
+                          }}
+                          onClick={() => {
+                            if (m.batch_count === 1 && m.single_batch) {
+                              setDeleteTarget(m.single_batch);
+                            } else {
+                              setSearchQuery(m.medicine_name);
+                              setActiveTab("batches");
+                              setNotice({
+                                type: "info",
+                                message: `Showing ${m.batch_count} batches for ${m.medicine_name}. Select the batch to delete.`,
+                              });
+                            }
+                          }}
+                        >
+                          {m.batch_count === 1 ? "Delete" : "Batches"}
+                        </button>
                       </td>
                     </tr>
                   );
@@ -808,6 +869,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   <th style={{ padding: "0.5rem 0.75rem" }}>Contact Number</th>
                   <th style={{ padding: "0.5rem 0.75rem" }}>Classification</th>
                   <th style={{ padding: "0.5rem 0.75rem", textAlign: "center" }}>Expiry State</th>
+                  <th style={{ padding: "0.5rem 0.75rem", textAlign: "right" }}>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -874,6 +936,24 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                         >
                           {isExpired ? "EXPIRED" : (isNearExp ? "< 30 Days" : "Valid")}
                         </span>
+                      </td>
+                      <td style={{ padding: "0.5rem 0.75rem", textAlign: "right" }}>
+                        <button
+                          type="button"
+                          style={{
+                            padding: "3px 10px",
+                            fontSize: "0.75rem",
+                            fontWeight: 600,
+                            borderRadius: "6px",
+                            border: "1px solid #fecaca",
+                            background: "#fef2f2",
+                            color: "#dc2626",
+                            cursor: "pointer",
+                          }}
+                          onClick={() => setDeleteTarget(b)}
+                        >
+                          Delete
+                        </button>
                       </td>
                     </tr>
                   );
@@ -1226,6 +1306,39 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
             Initiate Transfer
           </Button>
         </div>
+      )}
+
+      {/* Delete Stock Batch Confirmation Modal */}
+      {deleteTarget && (
+        <Modal open={!!deleteTarget} onClose={() => !deletingBatch && setDeleteTarget(null)}>
+          <div style={{ padding: "1.5rem", maxWidth: "460px" }}>
+            <h3 style={{ margin: "0 0 0.5rem 0", color: "#991b1b" }}>Delete Stock Batch</h3>
+            <p style={{ margin: "0 0 1rem 0", fontSize: "0.875rem", color: "#475569" }}>
+              Are you sure you want to permanently remove this stock batch from inventory? This will update Stock Overview, Batch &amp; Expiry, Dispensing, and Reports.
+            </p>
+            <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "0.75rem", marginBottom: "1.25rem", fontSize: "0.82rem", color: "#334155", display: "grid", gap: "4px" }}>
+              <div><strong>Medicine:</strong> {deleteTarget.medicine_name}</div>
+              <div><strong>Batch No:</strong> {deleteTarget.batch_no || "-"}</div>
+              <div><strong>Available Strips:</strong> {deleteTarget.qty_available}</div>
+              <div><strong>Loose Tablets:</strong> {deleteTarget.loose_units || 0}</div>
+              <div><strong>Total Available Tablets:</strong> {deleteTarget.qty_available * resolveUnitsPerStrip(deleteTarget) + (deleteTarget.loose_units || 0)}</div>
+            </div>
+            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+              <Button type="button" variant="secondary" disabled={deletingBatch} onClick={() => setDeleteTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                className="primary"
+                style={{ background: "#dc2626", borderColor: "#dc2626" }}
+                disabled={deletingBatch}
+                onClick={handleConfirmDeleteBatch}
+              >
+                {deletingBatch ? "Deleting..." : "Delete Stock"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {/* Stock Adjustment Modal */}

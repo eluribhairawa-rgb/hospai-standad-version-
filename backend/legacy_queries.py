@@ -6150,6 +6150,11 @@ def list_inventory_items(db, stock_source=None):
 def delete_inventory_item(db, item_id):
     with get_connection(db) as conn:
         cursor = conn.cursor()
+        cursor.execute("SELECT id FROM pharmacy_inventory WHERE id = ?", (item_id,))
+        if not cursor.fetchone():
+            return False
+        cursor.execute("DELETE FROM stock_movements WHERE pharmacy_inventory_id = ?", (item_id,))
+        cursor.execute("DELETE FROM stock_adjustments WHERE pharmacy_inventory_id = ?", (item_id,))
         cursor.execute("DELETE FROM pharmacy_inventory WHERE id = ?", (item_id,))
         deleted = cursor.rowcount > 0
         conn.commit()
