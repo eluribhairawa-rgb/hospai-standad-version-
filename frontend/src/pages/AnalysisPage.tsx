@@ -4,7 +4,7 @@ import type { CSSProperties, Dispatch, SetStateAction } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Modal } from "../components/ui";
 import { apiFetch, reportError } from "../lib/api";
 import { DonutChart, PieChart, BarChart, HorizontalBar } from "../components/charts";
-import { toIsoDate, parseIsoDate } from "../components/DateCalendarPicker";
+import DateCalendarPicker, { toIsoDate, parseIsoDate } from "../components/DateCalendarPicker";
 import { printViaIframe } from "../lib/printViaIframe";
 import type { Notice, HospitalSummary, DashboardAnalytics } from "../types";
 
@@ -414,8 +414,8 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
         {period !== "custom" ? (
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <Button type="button" variant="ghost" onClick={() => setAnchor(shiftAnchor(period, anchor, -1))} aria-label="Previous period">‹</Button>
-            {period === "day" && <input type="date" value={anchor} max={todayIso} onChange={(e) => e.target.value && setAnchor(e.target.value)} style={dateInputStyle} />}
-            {period === "week" && <input type="date" value={anchor} max={todayIso} onChange={(e) => e.target.value && setAnchor(e.target.value)} style={dateInputStyle} title="Any day in the week" />}
+            {period === "day" && <DateCalendarPicker variant="input" value={anchor} max={todayIso} onChange={(val) => val && setAnchor(val)} style={{ width: "150px" }} />}
+            {period === "week" && <DateCalendarPicker variant="input" value={anchor} max={todayIso} onChange={(val) => val && setAnchor(val)} style={{ width: "150px" }} title="Any day in the week" />}
             {period === "month" && <input type="month" value={anchor.slice(0, 7)} max={todayIso.slice(0, 7)} onChange={(e) => e.target.value && setAnchor(`${e.target.value}-01`)} style={dateInputStyle} />}
             {period === "year" && (
               <input type="number" value={anchor.slice(0, 4)} min={2000} max={Number(todayIso.slice(0, 4))} onChange={(e) => e.target.value.length === 4 && setAnchor(`${e.target.value}-01-01`)} style={{ ...dateInputStyle, width: 90 }} />
@@ -425,9 +425,9 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <label style={{ fontSize: 12.5, color: "#475569", fontWeight: 600 }}>From</label>
-            <input type="date" value={customFrom} max={customTo || todayIso} onChange={(e) => setCustomFrom(e.target.value)} style={dateInputStyle} />
+            <DateCalendarPicker variant="input" value={customFrom} max={customTo || todayIso} onChange={(val) => val && setCustomFrom(val)} style={{ width: "150px" }} />
             <label style={{ fontSize: 12.5, color: "#475569", fontWeight: 600 }}>To</label>
-            <input type="date" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} style={dateInputStyle} />
+            <DateCalendarPicker variant="input" value={customTo} min={customFrom || undefined} onChange={(val) => val && setCustomTo(val)} style={{ width: "150px" }} />
           </div>
         )}
 

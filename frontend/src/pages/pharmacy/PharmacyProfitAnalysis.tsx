@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, Dispatch, SetStateAction } from "react";
 import { apiFetch, reportError } from "../../lib/api";
 import type { Notice } from "../../types";
+import DateCalendarPicker from "../../components/DateCalendarPicker";
 import "./pharmacyProfit.css";
 
 type Props = {
@@ -211,11 +212,11 @@ export default function PharmacyProfitAnalysis({ setNotice, onNavigate }: Props)
           </div>
           {preset === "custom" && (
             <div className="ppa-dates">
-              <input type="date" aria-label="From date" value={range.from} max={range.to}
-                onChange={(e) => { setRange((r) => ({ ...r, from: e.target.value })); setPage(1); }} />
+              <DateCalendarPicker variant="input" ariaLabel="From date" value={range.from} max={range.to}
+                onChange={(val) => { if (val) { setRange((r) => ({ ...r, from: val })); setPage(1); } }} style={{ width: "140px" }} />
               <span>to</span>
-              <input type="date" aria-label="To date" value={range.to} min={range.from}
-                onChange={(e) => { setRange((r) => ({ ...r, to: e.target.value })); setPage(1); }} />
+              <DateCalendarPicker variant="input" ariaLabel="To date" value={range.to} min={range.from}
+                onChange={(val) => { if (val) { setRange((r) => ({ ...r, to: val })); setPage(1); } }} style={{ width: "140px" }} />
             </div>
           )}
         </div>

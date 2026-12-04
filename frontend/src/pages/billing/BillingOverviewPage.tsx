@@ -7,6 +7,7 @@ import { printViaIframe } from "../../lib/printViaIframe";
 import { buildPrintDocumentHtml } from "../../lib/printTemplates";
 import { splitStoredPhone, toWhatsAppNumber } from "../../lib/phone";
 import "./billingTheme.css";
+import DateCalendarPicker from "../../components/DateCalendarPicker";
 
 type OverviewCard = "net_billed" | "receipts" | "refunds" | "dues";
 type CardDetail = {
@@ -354,21 +355,13 @@ export default function BillingOverviewPage({ setNotice, onNavigate }: Props) {
 
         <div className="billing-header-actions">
           {/* Date Dropdown */}
-          <div className="billing-date-dropdown">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-            <input
-              type="date"
-              value={targetDate}
-              onChange={(e) => setTargetDate(e.target.value)}
-              title="Select summary date"
-            />
-            <span style={{ color: "#94a3b8", fontSize: "0.75rem" }}>▾</span>
-          </div>
+          <DateCalendarPicker
+            variant="input"
+            value={targetDate}
+            onChange={setTargetDate}
+            style={{ width: "155px" }}
+            title="Select summary date"
+          />
 
           {/* Print Summary Button */}
           <button type="button" className="billing-btn-outline" onClick={handlePrintSummary}>

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cn } from "../../lib/cn";
 import { filterDecimal, preventNonNumericDiscountKeys } from "../../lib/format";
+import DateCalendarPicker from "../DateCalendarPicker";
 
 export function isDiscountInput(props: React.InputHTMLAttributes<HTMLInputElement>): boolean {
   const check = (val?: string | null) => Boolean(val && /discount/i.test(val));
@@ -17,6 +18,33 @@ export function isDiscountInput(props: React.InputHTMLAttributes<HTMLInputElemen
 
 const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, type = "text", onKeyDown, onChange, onPaste, ...props }, ref) => {
+    if (type === "date" && props.value !== undefined) {
+      return (
+        <DateCalendarPicker
+          variant="input"
+          allowEmpty
+          value={typeof props.value === "string" ? props.value : ""}
+          onChange={(iso) => {
+            if (onChange) {
+              const synthetic = {
+                target: { value: iso, name: props.name || "", id: props.id || "" },
+                currentTarget: { value: iso, name: props.name || "", id: props.id || "" },
+              } as unknown as React.ChangeEvent<HTMLInputElement>;
+              onChange(synthetic);
+            }
+          }}
+          className={className}
+          style={props.style}
+          disabled={props.disabled}
+          min={typeof props.min === "string" ? props.min : undefined}
+          max={typeof props.max === "string" ? props.max : undefined}
+          placeholder={props.placeholder || "dd-mm-yyyy"}
+          ariaLabel={props["aria-label"]}
+          title={props.title}
+        />
+      );
+    }
+
     const isDiscount = isDiscountInput({ className, ...props });
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

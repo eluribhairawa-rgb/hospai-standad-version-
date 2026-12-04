@@ -5,6 +5,7 @@ import { Modal } from "../components/ui";
 import { apiFetch, reportError } from "../lib/api";
 import type { Notice } from "../types";
 import OpQueueTvDisplay from "./OpQueueTvDisplay";
+import DateCalendarPicker, { toIsoDate } from "../components/DateCalendarPicker";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -539,27 +540,18 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
             </svg>
             TV Display
           </button>
-          <div className="opq-date-pill">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1B3B5A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => {
-                const newDate = e.target.value;
-                setSelectedDate(newDate);
-                setStatusTab("Completed");
-                if (newDate) {
-                  void fetchLiveAppointments(newDate);
-                }
-              }}
-              className="opq-date-input"
-            />
-          </div>
+          <DateCalendarPicker
+            variant="input"
+            value={selectedDate || toIsoDate(new Date())}
+            onChange={(newDate) => {
+              setSelectedDate(newDate);
+              setStatusTab("Completed");
+              if (newDate) {
+                void fetchLiveAppointments(newDate);
+              }
+            }}
+            style={{ width: "160px" }}
+          />
         </div>
       </div>
 

@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { apiFetch, reportError } from "../../lib/api";
 import type { Notice } from "../../types";
 import { Modal } from "../../components/ui";
+import DateCalendarPicker from "../../components/DateCalendarPicker";
 import { printViaIframe } from "../../lib/printViaIframe";
 import { buildPrintDocumentHtml } from "../../lib/printTemplates";
 import { splitStoredPhone, toWhatsAppNumber } from "../../lib/phone";
@@ -399,54 +400,15 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px" }}>
-          {/* Top Row: Date, Cashier, Counter */}
+          {/* Top Row: Date */}
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            {/* Date Picker */}
-            <div className="billing-date-dropdown">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                <line x1="16" y1="2" x2="16" y2="6" />
-                <line x1="8" y1="2" x2="8" y2="6" />
-                <line x1="3" y1="10" x2="21" y2="10" />
-              </svg>
-              <input
-                type="date"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-                title="Select report date"
-              />
-            </div>
-
-            {/* Cashier Select */}
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "12px", color: "#64748b", fontWeight: 500 }}>Cashier</span>
-              <select
-                className="billing-filter-select"
-                value={selectedCashier}
-                onChange={(e) => setSelectedCashier(e.target.value)}
-              >
-                <option>All cashiers</option>
-                <option>Ramesh Kumar</option>
-                <option>Admin Cashier</option>
-                <option>Priya Sharma</option>
-                <option>K. Rajesh</option>
-              </select>
-            </div>
-
-            {/* Counter Select */}
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "12px", color: "#64748b", fontWeight: 500 }}>Counter</span>
-              <select
-                className="billing-filter-select"
-                value={selectedCounter}
-                onChange={(e) => setSelectedCounter(e.target.value)}
-              >
-                <option>Main Billing</option>
-                <option>Counter 1 - Main OPD</option>
-                <option>Counter 2 - Emergency</option>
-                <option>Counter 3 - IP Desk</option>
-              </select>
-            </div>
+            <DateCalendarPicker
+              variant="input"
+              value={targetDate}
+              onChange={setTargetDate}
+              style={{ width: "155px" }}
+              title="Select report date"
+            />
           </div>
 
           {/* Bottom Row: Action Buttons */}

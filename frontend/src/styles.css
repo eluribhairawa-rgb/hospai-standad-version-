@@ -8481,143 +8481,206 @@ button.hosp-rev-due-row:hover .hosp-pay-pill {
 
 .hosp-dashboard-calendar-popover {
   position: absolute;
-  top: calc(100% + 0.55rem);
+  top: calc(100% + 6px);
   right: 0;
-  z-index: 30;
-  width: min(460px, calc(100vw - 2rem));
-  padding: 1.05rem;
-  border: 1px solid #e8eef4;
-  border-radius: 22px;
+  z-index: 9999;
+  width: 256px;
+  max-width: calc(100vw - 2rem);
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   background: #ffffff;
-  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.06);
+  box-sizing: border-box;
 }
 
-.hosp-dashboard-calendar-popover::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  right: 28px;
-  width: 12px;
-  height: 12px;
-  border-left: 1px solid #d8e8f1;
-  border-top: 1px solid #d8e8f1;
-  background: #ffffff;
-  transform: rotate(45deg);
+.hosp-dashboard-calendar-popover.align-left {
+  left: 0;
+  right: auto;
 }
 
-.hosp-dashboard-calendar-selected {
+.hosp-dashboard-calendar-popover.align-right {
+  right: 0;
+  left: auto;
+}
+
+.hosp-date-input-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.hosp-date-input-trigger.active,
+.hosp-date-input-trigger:focus-visible {
+  outline: none;
+  border-color: #2563eb;
+}
+
+.hosp-date-input-placeholder {
+  color: #64748b;
+}
+
+.hosp-date-input-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #475569;
+  flex-shrink: 0;
+}
+
+.hosp-date-input-clear {
+  font-size: 15px;
+  line-height: 1;
+  color: #94a3b8;
+  padding: 0 2px;
+}
+
+.hosp-date-input-clear:hover {
+  color: #0f172a;
+}
+
+.hosp-dashboard-calendar-nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 52px;
-  margin-bottom: 1rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: 18px;
-  background: #f8fafc;
-  color: #2b2f36;
-  font-size: 1.05rem;
-  box-shadow: inset 0 0 0 1px #edf2f7;
+  margin-bottom: 8px;
 }
 
-.hosp-dashboard-calendar-selected span {
+.hosp-dashboard-calendar-month-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.hosp-dashboard-calendar-nav-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 15px;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 999px;
-  background: #14a6d3;
-  color: #ffffff;
-  box-shadow: 0 8px 18px rgba(20, 166, 211, 0.28);
+  cursor: pointer;
 }
 
-.hosp-dashboard-calendar-selects {
-  display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.hosp-dashboard-calendar-selects select {
-  width: 100%;
-  min-height: 48px;
-  border: 1px solid #e5edf3;
-  border-radius: 12px;
-  background: #f7f7f7;
-  color: #2b2f36;
-  font-size: 0.95rem;
-  font-weight: 800;
-  padding: 0 0.85rem;
-  outline: none;
+.hosp-dashboard-calendar-nav-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
 }
 
 .hosp-dashboard-calendar-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.25rem 0.4rem;
+  grid-template-columns: repeat(7, 28px);
+  justify-content: space-between;
+  gap: 2px;
   text-align: center;
 }
 
 .hosp-dashboard-calendar-grid .calendar-weekday {
-  color: #2f3742;
-  font-size: 0.72rem;
-  font-weight: 900;
-  padding: 0.45rem 0;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 24px;
+  padding: 0;
 }
 
 .hosp-dashboard-calendar-grid button {
-  width: 100%;
-  aspect-ratio: 1;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #2b2f36;
-  font-size: 0.82rem;
-  font-weight: 850;
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 
 .hosp-dashboard-calendar-grid button.muted {
-  color: #c0c6cc;
+  color: #94a3b8;
+  font-weight: 500;
 }
 
 .hosp-dashboard-calendar-grid button.selected {
-  background: #14a6d3;
+  background: #2563eb;
   color: #ffffff;
-  box-shadow: 0 8px 18px rgba(20, 166, 211, 0.28);
 }
 
 .hosp-dashboard-calendar-grid button:hover:not(.selected) {
-  background: #eef8fc;
+  background: #f1f5f9;
 }
 
 .hosp-dashboard-calendar-actions {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: 1rem;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.hosp-dashboard-calendar-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .hosp-dashboard-calendar-actions button {
   border: 0;
-  border-radius: 12px;
+  border-radius: 6px;
   background: transparent;
-  color: #8a929b;
-  font-size: 0.9rem;
-  font-weight: 800;
-  padding: 0.7rem 0.65rem;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
   cursor: pointer;
 }
 
-.hosp-dashboard-calendar-actions button:last-child {
-  color: #14a6d3;
+.hosp-dashboard-calendar-actions button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
 }
 
 .hosp-dashboard-calendar-today {
-  border: 1px solid #cdeaf3 !important;
-  background: #f0fbfe !important;
-  color: #0c7c9e !important;
+  color: #2563eb !important;
+  background: #eff6ff !important;
+}
+
+.hosp-dashboard-calendar-today:hover {
+  background: #dbeafe !important;
+}
+
+.hosp-dashboard-calendar-apply {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.hosp-dashboard-calendar-apply:hover {
+  background: #1d4ed8 !important;
 }
 
 .hosp-dashboard-action-icon {

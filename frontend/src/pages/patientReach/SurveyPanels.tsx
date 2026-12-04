@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import Modal from "../../components/ui/Modal";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import DateCalendarPicker from "../../components/DateCalendarPicker";
 import { apiFetch, getHospitalCode, reportError } from "../../lib/api";
 import { API_BASE } from "../../lib/constants";
 import { downloadCsv } from "../../lib/csvExport";
@@ -193,9 +194,9 @@ function FilterBar({ draft, setDraft, onApply, onClear, templates, showTemplate 
           {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       )}
-      <input type="date" value={draft.date_from} max={draft.date_to || undefined} onChange={(e) => setDraft({ ...draft, date_from: e.target.value })} style={{ ...S.input, flex: "0 1 140px" }} title="From date" />
+      <DateCalendarPicker variant="input" allowEmpty value={draft.date_from} max={draft.date_to || undefined} onChange={(val) => setDraft({ ...draft, date_from: val })} style={{ width: "140px" }} title="From date" />
       <span style={{ color: "#94a3b8", fontSize: "12px" }}>to</span>
-      <input type="date" value={draft.date_to} min={draft.date_from || undefined} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} style={{ ...S.input, flex: "0 1 140px" }} title="To date" />
+      <DateCalendarPicker variant="input" allowEmpty value={draft.date_to} min={draft.date_from || undefined} onChange={(val) => setDraft({ ...draft, date_to: val })} style={{ width: "140px" }} title="To date" />
       <button type="submit" style={S.btnPrimary}>Apply</button>
       <button type="button" style={S.btn} onClick={onClear}>Clear</button>
     </form>
@@ -1221,11 +1222,11 @@ export function SurveyReportsPanel({ setNotice }: { setNotice: SetNotice }) {
           <ExportMenu disabled={!report} onCsv={() => void exportReport("csv")} onExcel={() => void exportReport("xlsx")} onPdf={() => void exportReport("pdf")} />
         </PanelHeader>
         <form onSubmit={(e) => { e.preventDefault(); setApplied({ ...draft }); }} style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
-          <Field label="From" style={{ flex: "1 1 115px", minWidth: "115px", maxWidth: "145px" }}>
-            <input type="date" value={draft.date_from} max={draft.date_to || undefined} onChange={(e) => setDraft({ ...draft, date_from: e.target.value })} style={S.input} />
+          <Field label="From" style={{ flex: "1 1 135px", minWidth: "135px", maxWidth: "155px" }}>
+            <DateCalendarPicker variant="input" allowEmpty value={draft.date_from} max={draft.date_to || undefined} onChange={(val) => setDraft({ ...draft, date_from: val })} />
           </Field>
-          <Field label="To" style={{ flex: "1 1 115px", minWidth: "115px", maxWidth: "145px" }}>
-            <input type="date" value={draft.date_to} min={draft.date_from || undefined} onChange={(e) => setDraft({ ...draft, date_to: e.target.value })} style={S.input} />
+          <Field label="To" style={{ flex: "1 1 135px", minWidth: "135px", maxWidth: "155px" }}>
+            <DateCalendarPicker variant="input" allowEmpty value={draft.date_to} min={draft.date_from || undefined} onChange={(val) => setDraft({ ...draft, date_to: val })} />
           </Field>
           <Field label="Survey" style={{ flex: "1.2 1 125px", minWidth: "120px" }}>
             <select value={draft.template_id} onChange={(e) => setDraft({ ...draft, template_id: e.target.value })} style={S.input}>
