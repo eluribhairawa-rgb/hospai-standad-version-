@@ -855,6 +855,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               <thead>
                 <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                   <th style={{ padding: "0.5rem 0.75rem" }}>Medicine</th>
+                  <th style={{ padding: "0.5rem 0.75rem" }}>Brand Name</th>
                   <th style={{ padding: "0.5rem 0.75rem" }}>Unit / Form</th>
                   <th style={{ padding: "0.5rem 0.75rem" }}>Batch No</th>
                   <th style={{ padding: "0.5rem 0.75rem" }}>Mfg Date</th>
@@ -883,6 +884,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   return (
                     <tr key={b.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={{ padding: "0.5rem 0.75rem", fontWeight: 600 }}>{b.medicine_name}</td>
+                      <td style={{ padding: "0.5rem 0.75rem", color: "#475569" }}>{b.manufacturer || "-"}</td>
                       <td style={{ padding: "0.5rem 0.75rem", color: "#475569" }}>{b.unit_type || "-"}</td>
                       <td style={{ padding: "0.5rem 0.75rem", fontWeight: 700, color: "#1B3B5A" }}>{b.batch_no}</td>
                       <td style={{ padding: "0.5rem 0.75rem", color: "#64748b" }}>{b.mfg_date || "-"}</td>

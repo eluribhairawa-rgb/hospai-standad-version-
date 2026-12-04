@@ -18399,24 +18399,27 @@ label,
 }
 
 .pharm-ov-btn-primary {
-  background: #1b3b5a;
-  color: #ffffff;
+  background: transparent;
+  color: #1b3b5a;
   border: 1px solid #1b3b5a;
 }
 
 .pharm-ov-btn-primary:hover {
-  background: #1e4e79;
-  border-color: #1e4e79;
+  background: #1b3b5a;
+  color: #ffffff;
+  border-color: #1b3b5a;
 }
 
 .pharm-ov-btn-secondary {
   background: #e2ebf3;
-  color: #0f1d2e;
-  border: 1px solid #d5dee7;
+  color: #1b3b5a;
+  border: 1px solid #1b3b5a;
 }
 
 .pharm-ov-btn-secondary:hover {
-  background: #e8f0f8;
+  background: #1b3b5a;
+  color: #ffffff;
+  border-color: #1b3b5a;
 }
 
 .pharm-ov-btn-urgent {
@@ -18431,13 +18434,15 @@ label,
 }
 
 .pharm-ov-btn-outline {
-  background: #ffffff;
-  color: #181c1c;
+  background: transparent;
+  color: #1b3b5a;
   border: 1px solid #d5dee7;
 }
 
 .pharm-ov-btn-outline:hover {
-  background: #eff3f7;
+  background: #1b3b5a;
+  color: #ffffff;
+  border-color: #1b3b5a;
 }
 
 .pharm-ov-actions-divider {
