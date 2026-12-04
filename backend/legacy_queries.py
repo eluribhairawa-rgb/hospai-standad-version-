@@ -6083,6 +6083,12 @@ def list_inventory_items(db, stock_source=None):
                    m.unit AS medicine_unit,
                    m.dosage_form AS medicine_dosage_form,
                    m.category AS medicine_category,
+                   m.generic_name AS generic_name,
+                   COALESCE(
+                       NULLIF((SELECT gri.manufacturer FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), ''),
+                       NULLIF(m.manufacturer, ''),
+                       ''
+                   ) AS manufacturer,
                    COALESCE((SELECT gri.pack_size FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), '') AS pack_size,
                    COALESCE(ps_batch.supplier_name, ps_po.supplier_name, ps_pr.supplier_name, ps_def.supplier_name) AS supplier_name,
                    COALESCE(ps_batch.phone, ps_po.phone, ps_pr.phone, ps_def.phone) AS supplier_phone,
@@ -6407,7 +6413,14 @@ def create_goods_receipt(db, data):
 def list_goods_receipts(db):
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM goods_receipts ORDER BY created_at DESC")
+        cursor.execute(
+            """
+            SELECT gr.*, ps.supplier_name
+            FROM goods_receipts gr
+            LEFT JOIN pharmacy_suppliers ps ON ps.id = gr.supplier_id
+            ORDER BY gr.created_at DESC
+            """
+        )
         receipts = cursor.fetchall()
         result = []
         for grn in receipts:

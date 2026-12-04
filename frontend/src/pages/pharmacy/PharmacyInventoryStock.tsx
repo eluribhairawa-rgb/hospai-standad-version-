@@ -24,6 +24,7 @@ type StockItem = {
   medicine_id?: number;
   medicine_name: string;
   generic_name?: string;
+  manufacturer?: string;
   batch_no: string;
   mfg_date?: string;
   expiry_date?: string;
@@ -230,6 +231,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
     if (!q) return stock;
     return stock.filter((s) =>
       s.medicine_name.toLowerCase().includes(q) ||
+      (s.manufacturer || "").toLowerCase().includes(q) ||
       (s.generic_name || "").toLowerCase().includes(q) ||
       s.batch_no.toLowerCase().includes(q)
     );
@@ -240,6 +242,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
     const map = new Map<string, {
       medicine_name: string;
       generic_name?: string;
+      manufacturer?: string;
       total_qty: number;
       total_loose: number;
       returned_pending: number;
@@ -260,6 +263,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       const existing = map.get(key) || {
         medicine_name: cleanName,
         generic_name: item.generic_name,
+        manufacturer: item.manufacturer,
         total_qty: 0,
         total_loose: 0,
         returned_pending: 0,
@@ -280,6 +284,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       const pack = item.units_per_strip && item.units_per_strip > 0 ? item.units_per_strip : 10;
       existing.total_val += ((item.qty_available + (item.loose_units || 0) / pack) * (item.unit_price || 0));
       if (!existing.unit_type && item.unit_type) existing.unit_type = item.unit_type;
+      if (!existing.manufacturer && item.manufacturer) existing.manufacturer = item.manufacturer;
       if (item.master_reorder_level != null) existing.reorder_level = item.master_reorder_level;
       if (!existing.supplier_name && item.supplier_name) {
         existing.supplier_name = item.supplier_name;
@@ -527,7 +532,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter by medicine name or generic..."
+                placeholder="Filter by medicine name, brand, or generic..."
               />
             </div>
             <div style={{ fontSize: "0.85rem", color: "#64748b" }}>
@@ -540,6 +545,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
               <thead>
                 <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Medicine Name</th>
+                  <th style={{ padding: "0.6rem 0.75rem" }}>Brand Name</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Unit / Form</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Active Batches</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Total Quantity</th>
@@ -558,6 +564,9 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                     <tr key={`${m.medicine_name}::${m.unit_type || ""}`} style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={{ padding: "0.6rem 0.75rem", fontWeight: 700, color: "#0f172a" }}>
                         {m.medicine_name}
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", color: "#475569" }}>
+                        {m.manufacturer || "-"}
                       </td>
                       <td style={{ padding: "0.6rem 0.75rem", color: "#475569" }}>
                         {m.unit_type || "-"}

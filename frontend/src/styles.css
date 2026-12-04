@@ -14814,7 +14814,13 @@ label,
   padding: 0.75rem 0.9rem;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: border-color 0.15s ease;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out, border-color 120ms ease-out;
+}
+
+.diag-kpi-tile:hover {
+  transform: translateY(-2px);
+  border-color: #1B3B5A;
+  box-shadow: 0 8px 20px rgba(15, 29, 46, 0.08);
 }
 
 .diag-kpi-tile.active {

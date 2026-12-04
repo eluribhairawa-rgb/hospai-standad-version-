@@ -480,11 +480,14 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
     });
   }, [goodsReceipts, grnFromDate, grnToDate]);
 
+  const getGrnSupplierName = (g: GoodsReceipt) =>
+    g.supplier_name || suppliers.find((s) => s.id === g.supplier_id)?.supplier_name || "";
+
   const handleExportGrnCsv = () => {
     downloadCsv(
       `grn_history_${grnFromDate || "all"}_to_${grnToDate || "all"}.csv`,
-      ["GRN Number", "Supplier Invoice", "Date", "Classification", "Status"],
-      filteredGoodsReceipts.map((g) => [g.grn_no, g.supplier_invoice_no || "", g.received_date || "", g.stock_source, g.status])
+      ["GRN Number", "Supplier Name", "Supplier Invoice", "Date", "Classification", "Status"],
+      filteredGoodsReceipts.map((g) => [g.grn_no, getGrnSupplierName(g), g.supplier_invoice_no || "", g.received_date || "", g.stock_source, g.status])
     );
   };
 
@@ -497,6 +500,32 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
     if (!candidate) return null;
     const known = UNIT_TYPES.find((u) => u.toLowerCase().startsWith(candidate.toLowerCase()) || candidate.toLowerCase().startsWith(u.toLowerCase().split(" ")[0].toLowerCase()));
     return known || candidate;
+  };
+
+  const poMatchesSupplier = (po: PurchaseOrder, supplierId: number | null): boolean => {
+    if (!supplierId) return true;
+    if (po.supplier_id != null) return po.supplier_id === supplierId;
+    const supplier = suppliers.find((s) => s.id === supplierId);
+    return Boolean(
+      supplier &&
+        po.supplier_name &&
+        po.supplier_name.trim().toLowerCase() === supplier.supplier_name.trim().toLowerCase()
+    );
+  };
+
+  const buildGrnItemFromPo = (po: PurchaseOrder, existing?: GoodsReceiptItem): GoodsReceiptItem => {
+    const base = existing ?? emptyGrnItem();
+    const suggestedUnit = suggestUnitType(po.medicine_name);
+    const defaultMrp = po.unit_cost ? Math.round(po.unit_cost * 1.25) : "";
+    return {
+      ...base,
+      medicine_name: po.medicine_name,
+      unit_type: suggestedUnit || base.unit_type || "Tablet",
+      received_qty: base.received_qty || po.quantity || "",
+      unit_cost: base.unit_cost || (po.unit_cost ? po.unit_cost : ""),
+      mrp: base.mrp || defaultMrp,
+      selling_price: base.selling_price || defaultMrp,
+    };
   };
 
   // Add Item to GRN draft
@@ -907,7 +936,22 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                 className="ui-input"
                 style={{ width: "100%", padding: "0.45rem", borderRadius: "6px", border: "1px solid #cbd5e1" }}
                 value={grnSupplierId || ""}
-                onChange={(e) => setGrnSupplierId(parseInt(e.target.value) || null)}
+                onChange={(e) => {
+                  const nextSupplierId = parseInt(e.target.value) || null;
+                  setGrnSupplierId(nextSupplierId);
+                  if (grnPoId) {
+                    const linkedPo = purchaseOrders.find((p) => p.id === grnPoId);
+                    if (linkedPo && !poMatchesSupplier(linkedPo, nextSupplierId)) {
+                      setGrnPoId(null);
+                      if (
+                        grnItems.length === 1 &&
+                        grnItems[0].medicine_name.trim() === linkedPo.medicine_name.trim()
+                      ) {
+                        setGrnItems([emptyGrnItem()]);
+                      }
+                    }
+                  }
+                }}
               >
                 <option value="">-- Select Supplier * --</option>
                 {suppliers.map((s) => (
@@ -965,17 +1009,47 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                 value={grnPoId || ""}
                 onChange={(e) => {
                   const id = parseInt(e.target.value) || null;
+                  const prevPo = purchaseOrders.find((p) => p.id === grnPoId);
                   setGrnPoId(id);
                   const po = purchaseOrders.find((p) => p.id === id);
-                  if (po && !grnSupplierId && po.supplier_id) setGrnSupplierId(po.supplier_id);
+                  if (!po) return;
+                  if (po.supplier_id && (!grnSupplierId || (prevPo && grnSupplierId === prevPo.supplier_id))) {
+                    setGrnSupplierId(po.supplier_id);
+                  }
+                  setGrnItems((prev) => {
+                    if (prev.length === 0) return [buildGrnItemFromPo(po)];
+                    const isFirstFromPrevPo =
+                      prevPo && prev[0].medicine_name.trim() === prevPo.medicine_name.trim();
+                    if (prev.length === 1 && (!prev[0].medicine_name.trim() || isFirstFromPrevPo)) {
+                      const base = isFirstFromPrevPo
+                        ? {
+                            ...prev[0],
+                            received_qty: "",
+                            unit_cost: "",
+                            mrp: "",
+                            selling_price: "",
+                          }
+                        : prev[0];
+                      return [buildGrnItemFromPo(po, base)];
+                    }
+                    const emptyIdx = prev.findIndex((it) => !it.medicine_name.trim());
+                    if (emptyIdx !== -1) {
+                      const next = [...prev];
+                      next[emptyIdx] = buildGrnItemFromPo(po, prev[emptyIdx]);
+                      return next;
+                    }
+                    return prev;
+                  });
                 }}
               >
                 <option value="">Not linked to an order</option>
-                {purchaseOrders.filter((p) => p.status === "ordered").map((p) => (
-                  <option key={p.id} value={p.id}>
-                    PO-{p.id} -- {p.medicine_name} (Qty {p.quantity}{p.supplier_name ? `, ${p.supplier_name}` : ""})
-                  </option>
-                ))}
+                {purchaseOrders
+                  .filter((p) => p.status === "ordered" && poMatchesSupplier(p, grnSupplierId))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      PO-{p.id} -- {p.medicine_name} (Qty {p.quantity}{p.supplier_name ? `, ${p.supplier_name}` : ""})
+                    </option>
+                  ))}
               </select>
               {grnPoId && (
                 <p style={{ margin: "4px 0 0 0", fontSize: "0.75rem", color: "#1B3B5A" }}>
@@ -1281,6 +1355,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                 <thead>
                   <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
                     <th style={{ padding: "0.6rem 0.75rem" }}>GRN Number</th>
+                    <th style={{ padding: "0.6rem 0.75rem" }}>Supplier Name</th>
                     <th style={{ padding: "0.6rem 0.75rem" }}>Supplier Invoice</th>
                     <th style={{ padding: "0.6rem 0.75rem" }}>Date</th>
                     <th style={{ padding: "0.6rem 0.75rem" }}>Classification</th>
@@ -1295,6 +1370,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                     return (
                       <tr key={grn.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                         <td style={{ padding: "0.6rem 0.75rem", fontWeight: 700, color: "#1B3B5A" }}>{grn.grn_no}</td>
+                        <td style={{ padding: "0.6rem 0.75rem", fontWeight: 600, color: "#0f172a" }}>{getGrnSupplierName(grn) || "-"}</td>
                         <td style={{ padding: "0.6rem 0.75rem", fontWeight: 600 }}>{grn.supplier_invoice_no || "-"}</td>
                         <td style={{ padding: "0.6rem 0.75rem", color: "#64748b" }}>{grn.received_date || "-"}</td>
                         <td style={{ padding: "0.6rem 0.75rem", color: "#475569" }}>{grn.stock_source}</td>
@@ -1625,16 +1701,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
                               onClick={() => {
                                 setGrnPoId(po.id);
                                 if (po.supplier_id) setGrnSupplierId(po.supplier_id);
-                                setGrnItems([{
-                                  ...emptyGrnItem(),
-                                  medicine_name: po.medicine_name,
-                                  received_qty: po.quantity || "",
-                                  unit_cost: po.unit_cost ? po.unit_cost : "",
-                                  mrp: po.unit_cost ? Math.round(po.unit_cost * 1.25) : "",
-                                  selling_price: po.unit_cost ? Math.round(po.unit_cost * 1.25) : "",
-                                  gst_rate: "",
-                                  unit_type: "Tablet",
-                                }]);
+                                setGrnItems([buildGrnItemFromPo(po)]);
                                 setActiveTab("grn");
                               }}
                             >

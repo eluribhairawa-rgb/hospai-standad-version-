@@ -22,13 +22,18 @@ function fit(el: HTMLElement) {
   el.style.whiteSpace = "nowrap";
   el.style.maxWidth = "100%";
   el.style.minWidth = "0";
-  el.style.fontSize = "";
+  el.style.removeProperty("font-size");
   const base = parseFloat(getComputedStyle(el).fontSize);
   if (!base || el.clientWidth === 0) return;
   let size = base;
   while (el.scrollWidth > el.clientWidth + 0.5 && size > MIN_PX) {
     size -= 1;
-    el.style.fontSize = `${size}px`;
+    el.style.setProperty("font-size", `${size}px`, "important");
+  }
+  if (el.scrollWidth > el.clientWidth + 0.5 && el.classList.contains("ppa-kpi-name")) {
+    el.style.whiteSpace = "normal";
+    el.style.overflow = "visible";
+    el.style.wordBreak = "break-word";
   }
 }
 

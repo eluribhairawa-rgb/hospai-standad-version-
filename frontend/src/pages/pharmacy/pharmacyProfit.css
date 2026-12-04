@@ -32,8 +32,15 @@
   border: 1px solid #cbd5e1; border-radius: 7px; padding: 5px 8px; font: inherit; color: var(--ppa-ink); background: #fff;
 }
 
-.ppa-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 1rem; }
-.ppa-kpi-name { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hosp-kpi-row.ppa-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; margin-bottom: 1rem; }
+@media (max-width: 1024px) {
+  .hosp-kpi-row.ppa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 640px) {
+  .hosp-kpi-row.ppa-kpis { grid-template-columns: 1fr !important; }
+}
+.ppa-kpis .hosp-kpi-body { width: 100%; min-width: 0; }
+.hosp-kpi-value.ppa-kpi-name { font-size: 1.25rem !important; max-width: 100%; }
 .ppa-warn { color: #b45309; }
 
 .ppa-empty-banner, .ppa-info-banner {
