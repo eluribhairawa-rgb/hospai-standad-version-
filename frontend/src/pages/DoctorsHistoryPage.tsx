@@ -53,6 +53,7 @@ export default function DoctorsHistoryPage({ setNotice, onOpenPatient, scopedDoc
   const [doctorsList, setDoctorsList] = useState<string[]>([]);
   const [departmentsList, setDepartmentsList] = useState<DepartmentRecord[]>([]);
   const [doctorDeptMap, setDoctorDeptMap] = useState<Record<string, string>>({});
+  const [doctorDeptsMap, setDoctorDeptsMap] = useState<Record<string, string[]>>({});
 
   // Query/Data states
   const [consultations, setConsultations] = useState<ConsultationRecord[]>([]);
@@ -75,18 +76,28 @@ export default function DoctorsHistoryPage({ setNotice, onOpenPatient, scopedDoc
 
       const names = new Set<string>();
       const deptMap: Record<string, string> = {};
+      const deptsSetMap: Record<string, Set<string>> = {};
       (scheduleRes.schedules || []).forEach((row) => {
         if (row.doctor_name) {
           const docName = row.doctor_name.trim();
           names.add(docName);
           if (row.department) {
-            deptMap[docName] = row.department.trim();
+            const dept = row.department.trim();
+            deptMap[docName] = dept;
+            if (!deptsSetMap[docName]) deptsSetMap[docName] = new Set();
+            deptsSetMap[docName].add(dept.toLowerCase());
           }
         }
       });
 
+      const deptsArrMap: Record<string, string[]> = {};
+      Object.entries(deptsSetMap).forEach(([k, s]) => {
+        deptsArrMap[k] = Array.from(s);
+      });
+
       setDoctorsList(Array.from(names).sort((a, b) => a.localeCompare(b)));
       setDoctorDeptMap(deptMap);
+      setDoctorDeptsMap(deptsArrMap);
     } catch (err) {
       reportError(setNotice, err as { message?: string; status?: number }, "Unable to load page filters.");
     }
@@ -109,7 +120,35 @@ export default function DoctorsHistoryPage({ setNotice, onOpenPatient, scopedDoc
       const res = await apiFetch<{ history?: ConsultationRecord[] }>(
         `/api/doctors-history?${queryParams.toString()}`
       );
-      setConsultations(res.history || []);
+      const rows = res.history || [];
+      setConsultations(rows);
+      setDoctorDeptsMap((prev) => {
+        const next: Record<string, Set<string>> = {};
+        Object.entries(prev).forEach(([k, arr]) => {
+          next[k] = new Set(arr);
+        });
+        let changed = false;
+        rows.forEach((r) => {
+          const doc = (r.doctor_name || "").trim();
+          const dept = (r.department || "").trim().toLowerCase();
+          if (doc && dept) {
+            if (!next[doc]) {
+              next[doc] = new Set();
+              changed = true;
+            }
+            if (!next[doc].has(dept)) {
+              next[doc].add(dept);
+              changed = true;
+            }
+          }
+        });
+        if (!changed) return prev;
+        const out: Record<string, string[]> = {};
+        Object.entries(next).forEach(([k, s]) => {
+          out[k] = Array.from(s);
+        });
+        return out;
+      });
     } catch (err) {
       reportError(setNotice, err as { message?: string; status?: number }, "Unable to fetch consultation history.");
     } finally {
@@ -123,18 +162,29 @@ export default function DoctorsHistoryPage({ setNotice, onOpenPatient, scopedDoc
 
   const handleDoctorChange = (doctorName: string) => {
     setSelectedDoctor(doctorName);
-    let deptVal = selectedDepartment;
-    if (doctorName && doctorDeptMap[doctorName]) {
-      deptVal = doctorDeptMap[doctorName];
-      setSelectedDepartment(deptVal);
-    }
-    void fetchConsultationHistoryWithParams(doctorName, fromDate, toDate, deptVal);
+    void fetchConsultationHistoryWithParams(doctorName, fromDate, toDate, selectedDepartment);
   };
 
   const handleDepartmentChange = (deptName: string) => {
     setSelectedDepartment(deptName);
-    void fetchConsultationHistoryWithParams(selectedDoctor, fromDate, toDate, deptName);
+    const targetDept = deptName.trim().toLowerCase();
+    let docVal = selectedDoctor;
+    if (targetDept && targetDept !== "all" && docVal) {
+      const docDepts = doctorDeptsMap[docVal] || [];
+      if (!docDepts.includes(targetDept)) {
+        docVal = "";
+        setSelectedDoctor("");
+      }
+    }
+    void fetchConsultationHistoryWithParams(docVal, fromDate, toDate, deptName);
   };
+
+  const filteredDoctorsList =
+    selectedDepartment && selectedDepartment !== "All"
+      ? doctorsList.filter((doc) =>
+          (doctorDeptsMap[doc] || []).includes(selectedDepartment.trim().toLowerCase())
+        )
+      : doctorsList;
 
   useEffect(() => {
     void loadFilterOptions();
@@ -156,7 +206,35 @@ export default function DoctorsHistoryPage({ setNotice, onOpenPatient, scopedDoc
       setLoading(true);
       apiFetch<{ history?: ConsultationRecord[] }>("/api/doctors-history")
         .then((res) => {
-          setConsultations(res.history || []);
+          const rows = res.history || [];
+      setConsultations(rows);
+      setDoctorDeptsMap((prev) => {
+        const next: Record<string, Set<string>> = {};
+        Object.entries(prev).forEach(([k, arr]) => {
+          next[k] = new Set(arr);
+        });
+        let changed = false;
+        rows.forEach((r) => {
+          const doc = (r.doctor_name || "").trim();
+          const dept = (r.department || "").trim().toLowerCase();
+          if (doc && dept) {
+            if (!next[doc]) {
+              next[doc] = new Set();
+              changed = true;
+            }
+            if (!next[doc].has(dept)) {
+              next[doc].add(dept);
+              changed = true;
+            }
+          }
+        });
+        if (!changed) return prev;
+        const out: Record<string, string[]> = {};
+        Object.entries(next).forEach(([k, s]) => {
+          out[k] = Array.from(s);
+        });
+        return out;
+      });
         })
         .catch((err) => {
           reportError(setNotice, err as { message?: string; status?: number }, "Unable to reset consultation history.");
@@ -232,7 +310,7 @@ export default function DoctorsHistoryPage({ setNotice, onOpenPatient, scopedDoc
                   disabled={!!scopedDoctor}
                 >
                   {scopedDoctor ? <option value={scopedDoctor}>{scopedDoctor}</option> : <option value="">Select Doctor</option>}
-                  {!scopedDoctor && doctorsList.map((doc) => (
+                  {!scopedDoctor && filteredDoctorsList.map((doc) => (
                     <option key={doc} value={doc}>
                       {doc}
                     </option>
@@ -327,7 +405,16 @@ export default function DoctorsHistoryPage({ setNotice, onOpenPatient, scopedDoc
                     <TableCell>
                       <b className="patient-id-chip">{record.patient_id || "-"}</b>
                     </TableCell>
-                    <TableCell>{record.doctor_name || "-"}</TableCell>
+                    <TableCell>
+                      <div>
+                        <b>{record.doctor_name || "-"}</b>
+                        {(record.department || doctorDeptMap[(record.doctor_name || "").trim()]) && (
+                          <span className="block-time muted" style={{ display: "block", fontSize: "0.8rem" }}>
+                            {record.department || doctorDeptMap[(record.doctor_name || "").trim()]}
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>{formatVisitType(record)}</TableCell>
                     <TableCell className="chief-complaint-cell">{record.notes || "-"}</TableCell>
                     <TableCell>

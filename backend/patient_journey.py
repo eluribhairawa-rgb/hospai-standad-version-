@@ -79,6 +79,22 @@ def _all(cursor):
     return [dict(r) for r in cursor.fetchall()]
 
 
+def _format_vitals_subtitle(v: dict) -> str:
+    spo2_val = v.get("spo2") if v.get("spo2") is not None else v.get("oxygen_saturation")
+    vals = [
+        f"BP {v['bp']}" if v.get("bp") else "",
+        f"Pulse {v['pulse']}" if v.get("pulse") else "",
+        f"Temp {v['temperature']} °F" if v.get("temperature") else "",
+        f"SpO2 {spo2_val}%" if spo2_val else "",
+        f"RR {v['respiratory_rate']}/min" if v.get("respiratory_rate") else "",
+        f"Weight {v['weight']} kg" if v.get("weight") else "",
+        f"Height {v['height']} cm" if v.get("height") else "",
+        f"Pain {v['pain_score']}/10" if v.get("pain_score") is not None and str(v.get("pain_score")) != "" else "",
+        f"Blood Glucose {v['blood_sugar']} mg/dL" if v.get("blood_sugar") else "",
+    ]
+    return " · ".join(x for x in vals if x) or "Vitals recorded"
+
+
 def _ip_stay_events(cursor, patient_id, admission_id, admission, beds, window_start, window_end):
     """Everything that happened during an inpatient stay: each bed the patient
     occupied, doctor rounds, vitals, observation notes, medication orders and surgeries."""
@@ -142,11 +158,8 @@ def _ip_stay_events(cursor, patient_id, admission_id, admission, beds, window_st
                    (patient_id, admission_id))
     for v in _all(cursor):
         d, t = _split_dt(v["recorded_at"] or v["record_time"] or v["created_at"])
-        vals = [f"BP {v['bp']}" if v["bp"] else "", f"Pulse {v['pulse']}" if v["pulse"] else "",
-                f"Temp {v['temperature']} °F" if v["temperature"] else "", f"SpO2 {v['spo2']}%" if v["spo2"] else "",
-                f"RR {v['respiratory_rate']}" if v.get("respiratory_rate") else "", f"Sugar {v['blood_sugar']}" if v.get("blood_sugar") else ""]
         events.append({"date": d, "time": t, "type": "vitals", "title": "Vitals recorded",
-                        "subtitle": " · ".join(x for x in vals if x) or "Vitals recorded", "charge": None, "received": None})
+                        "subtitle": _format_vitals_subtitle(v), "charge": None, "received": None})
 
     cursor.execute("SELECT * FROM observation_notes WHERE patient_id = ? AND admission_id = ? ORDER BY created_at", (patient_id, admission_id))
     for n in _all(cursor):
@@ -584,6 +597,16 @@ def get_patient_journey(db, patient_id, encounter_type=None, encounter_id=None):
                                 "charge": None, "received": None})
             events.extend(_ip_stay_events(cursor, patient_id, admission_id, admission, all_beds,
                                           _iso(admission.get("admission_date")), _iso(admission.get("discharge_date")) or _iso(datetime.now())))
+            if is_first:
+                cursor.execute(
+                    "SELECT * FROM patient_vitals WHERE patient_id = ? AND admission_id IS NULL AND encounter_id IS NULL "
+                    "ORDER BY COALESCE(recorded_at, record_time, created_at)",
+                    (patient_id,),
+                )
+                for v in _all(cursor):
+                    vd, vt = _split_dt(v["recorded_at"] or v["record_time"] or v["created_at"])
+                    events.append({"date": vd, "time": vt, "type": "vitals", "title": "Vitals recorded",
+                                    "subtitle": _format_vitals_subtitle(v), "charge": None, "received": None})
 
             items = _diag_scope_rows(cursor, "IP", None, admission_id)
             for it in items:
@@ -796,21 +819,21 @@ def get_patient_journey(db, patient_id, encounter_type=None, encounter_id=None):
                     return True
                 return day >= appt_day and (visit_end is None or day < visit_end)
 
-            if appt_day:
+            reg_day = (_iso(patient.get("created_at")) or "")[:10]
+            vitals_since = min([d for d in (appt_day, reg_day) if d], default="") if is_first else appt_day
+            if vitals_since:
                 cursor.execute(
                     "SELECT * FROM patient_vitals WHERE patient_id = ? AND admission_id IS NULL AND encounter_id IS NULL "
                     "AND DATE(COALESCE(recorded_at, record_time, created_at)) >= DATE(?) ORDER BY COALESCE(recorded_at, record_time, created_at)",
-                    (patient_id, appt_day),
+                    (patient_id, vitals_since),
                 )
                 for v in _all(cursor):
-                    if not in_visit(v["recorded_at"] or v["record_time"] or v["created_at"]):
+                    vday = (_iso(v["recorded_at"] or v["record_time"] or v["created_at"]) or "")[:10]
+                    if visit_end and vday and vday >= visit_end:
                         continue
                     vd, vt = _split_dt(v["recorded_at"] or v["record_time"] or v["created_at"])
-                    vals = [f"BP {v['bp']}" if v["bp"] else "", f"Pulse {v['pulse']}" if v["pulse"] else "",
-                            f"Temp {v['temperature']} °F" if v["temperature"] else "", f"SpO2 {v['spo2']}%" if v["spo2"] else "",
-                            f"Weight {v['weight']} kg" if v.get("weight") else "", f"Height {v['height']} cm" if v.get("height") else ""]
                     events.append({"date": vd, "time": vt, "type": "vitals", "title": "Vitals recorded",
-                                    "subtitle": " · ".join(x for x in vals if x) or "Vitals recorded", "charge": None, "received": None})
+                                    "subtitle": _format_vitals_subtitle(v), "charge": None, "received": None})
 
             if appointment_id and appointment_id != 0:
                 rx_event, _ = _prescription_event(cursor, "appointment_id", appointment_id)
@@ -967,13 +990,24 @@ def get_patient_journey(db, patient_id, encounter_type=None, encounter_id=None):
                             "subtitle": f"{enc.get('triage_priority') or 'Unclassified'} · {enc.get('chief_complaint') or '-'}",
                             "charge": None, "received": None})
 
+            if is_first:
+                cursor.execute(
+                    "SELECT * FROM patient_vitals WHERE patient_id = ? AND admission_id IS NULL AND encounter_id IS NULL "
+                    "ORDER BY COALESCE(recorded_at, record_time, created_at)",
+                    (patient_id,),
+                )
+                for v in _all(cursor):
+                    d, t = _split_dt(v["recorded_at"] or v["record_time"] or v["created_at"])
+                    events.append({"date": d, "time": t, "type": "vitals", "title": "Vitals recorded",
+                                    "subtitle": _format_vitals_subtitle(v), "charge": None, "received": None})
+
             cursor.execute("SELECT * FROM patient_vitals WHERE encounter_id = ? ORDER BY id", (eid,))
-            for v in cursor.fetchall():
-                d, t = _split_dt(v["recorded_at"])
+            for v in _all(cursor):
+                d, t = _split_dt(v["recorded_at"] or v["record_time"] or v["created_at"])
                 if not d:
                     d, t = arr_date, arr_time
                 events.append({"date": d, "time": t, "type": "vitals", "title": "Vitals recorded",
-                                "subtitle": f"BP {v['bp'] or '-'} · Pulse {v['pulse'] or '-'} · SpO2 {v['spo2'] or '-'}%",
+                                "subtitle": _format_vitals_subtitle(v),
                                 "charge": None, "received": None})
 
             items = _diag_scope_rows(cursor, "OP", appointment_id, None) if appointment_id else []

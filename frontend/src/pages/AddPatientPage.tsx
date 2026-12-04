@@ -91,7 +91,17 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     paymentMode?: string;
     tokenNo?: string | number;
     chiefComplaint?: string;
-    vitals?: { bp?: string; pulse?: string; temperature?: string; weight?: string; spo2?: string };
+    vitals?: {
+      bp?: string;
+      pulse?: string;
+      temperature?: string;
+      spo2?: string;
+      respiratory_rate?: string;
+      height?: string;
+      weight?: string;
+      pain_score?: string;
+      blood_sugar?: string;
+    };
   } | null>(null);
 
   // Existing Patient Search / Auto-fill state
@@ -607,7 +617,17 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         fee: undefined,
         paymentMode,
         chiefComplaint: symptoms.trim(),
-        vitals: { bp: vitalsBp, pulse: vitalsPulse, temperature: vitalsTemp, weight: vitalsWeight, spo2: vitalsSpo2 },
+        vitals: {
+          bp: vitalsBp,
+          pulse: vitalsPulse,
+          temperature: vitalsTemp,
+          spo2: vitalsSpo2,
+          respiratory_rate: vitalsRespRate,
+          height: vitalsHeight,
+          weight: vitalsWeight,
+          pain_score: vitalsPainScore,
+          blood_sugar: vitalsBloodSugar,
+        },
       };
       setLastRegisteredPatient(regSummary);
 
@@ -952,7 +972,17 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
       discountPercent: feeCalc.pct,
       paymentMode,
       chiefComplaint: symptoms.trim(),
-      vitals: { bp: vitalsBp, pulse: vitalsPulse, temperature: vitalsTemp, weight: vitalsWeight, spo2: vitalsSpo2 },
+      vitals: {
+        bp: vitalsBp,
+        pulse: vitalsPulse,
+        temperature: vitalsTemp,
+        spo2: vitalsSpo2,
+        respiratory_rate: vitalsRespRate,
+        height: vitalsHeight,
+        weight: vitalsWeight,
+        pain_score: vitalsPainScore,
+        blood_sugar: vitalsBloodSugar,
+      },
     } : null);
 
     if (!target?.patientId) {
@@ -995,6 +1025,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         <div style="font-size: 12.5px; color: #1e293b; margin-bottom: 14px; border: 1px solid #ccfbf1; border-radius: 6px; padding: 8px 12px;">
           <div style="font-size: 11px; font-weight: 700; color: #1B3B5A; letter-spacing: 0.5px; margin-bottom: 4px;">VITALS</div>
           <div>BP: <strong>${val(v.bp)}</strong> mmHg &nbsp; Pulse: <strong>${val(v.pulse)}</strong> bpm &nbsp; Temp: <strong>${val(v.temperature)}</strong> °F &nbsp; Weight: <strong>${val(v.weight)}</strong> kg &nbsp; SpO₂: <strong>${val(v.spo2)}</strong> %</div>
+          ${(v.respiratory_rate || v.height || v.pain_score || v.blood_sugar) ? `<div style="margin-top: 3px;">${v.respiratory_rate ? `RR: <strong>${val(v.respiratory_rate)}</strong> /min &nbsp; ` : ""}${v.height ? `Height: <strong>${val(v.height)}</strong> cm &nbsp; ` : ""}${v.pain_score ? `Pain: <strong>${val(v.pain_score)}</strong>/10 &nbsp; ` : ""}${v.blood_sugar ? `Blood Glucose: <strong>${val(v.blood_sugar)}</strong> mg/dL` : ""}</div>` : ""}
           <div style="font-size: 11px; font-weight: 700; color: #1B3B5A; letter-spacing: 0.5px; margin: 8px 0 4px;">DIAGNOSIS / CHIEF COMPLAINT</div>
           <div>${cc || "—"}</div>
         </div>`;
@@ -1017,6 +1048,17 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
       doctor: selectedDoctor,
       department: selectedDepartment,
       chiefComplaint: symptoms.trim(),
+      vitals: {
+        bp: vitalsBp,
+        pulse: vitalsPulse,
+        temperature: vitalsTemp,
+        spo2: vitalsSpo2,
+        respiratory_rate: vitalsRespRate,
+        height: vitalsHeight,
+        weight: vitalsWeight,
+        pain_score: vitalsPainScore,
+        blood_sugar: vitalsBloodSugar,
+      },
     } : null);
 
     if (!target?.patientId) {
@@ -1032,6 +1074,21 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     const deptText = escapeBrandText(String(target.department || selectedDepartment || "—"));
     const docText = escapeBrandText(String(target.doctor || selectedDoctor || "—"));
     const diagText = escapeBrandText(String((target as any).chiefComplaint || "").trim() || "Under Evaluation");
+    const v = (target as any).vitals || {};
+    const vitalItems = [
+      (v.bp || vitalsBp) ? `BP: <strong>${escapeBrandText(String(v.bp || vitalsBp))}</strong> mmHg` : "",
+      (v.pulse || vitalsPulse) ? `Pulse: <strong>${escapeBrandText(String(v.pulse || vitalsPulse))}</strong> bpm` : "",
+      (v.temperature || vitalsTemp) ? `Temp: <strong>${escapeBrandText(String(v.temperature || vitalsTemp))}</strong> °F` : "",
+      (v.spo2 || vitalsSpo2) ? `SpO₂: <strong>${escapeBrandText(String(v.spo2 || vitalsSpo2))}</strong> %` : "",
+      (v.respiratory_rate || vitalsRespRate) ? `RR: <strong>${escapeBrandText(String(v.respiratory_rate || vitalsRespRate))}</strong> /min` : "",
+      (v.height || vitalsHeight) ? `Height: <strong>${escapeBrandText(String(v.height || vitalsHeight))}</strong> cm` : "",
+      (v.weight || vitalsWeight) ? `Weight: <strong>${escapeBrandText(String(v.weight || vitalsWeight))}</strong> kg` : "",
+      (v.pain_score || vitalsPainScore) ? `Pain: <strong>${escapeBrandText(String(v.pain_score || vitalsPainScore))}</strong>/10` : "",
+      (v.blood_sugar || vitalsBloodSugar) ? `Blood Glucose: <strong>${escapeBrandText(String(v.blood_sugar || vitalsBloodSugar))}</strong> mg/dL` : "",
+    ].filter(Boolean);
+    const vitalsBlockHtml = vitalItems.length > 0
+      ? `<div class="rx-vitals-box"><span class="rx-vitals-lbl">Vitals :</span> ${vitalItems.join(" &nbsp;•&nbsp; ")}</div>`
+      : "";
 
     const rxHtml = `<!doctype html>
 <html>
@@ -1062,6 +1119,21 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     .rx-divider {
       border-top: 1px solid #D5DEE7;
       margin: 12px 0 14px;
+    }
+    .rx-vitals-box {
+      margin-top: 10px;
+      padding: 7px 10px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 6px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #181C1C;
+    }
+    .rx-vitals-lbl {
+      font-weight: 700;
+      color: #0F1D2E;
+      margin-right: 6px;
     }
     .rx-symbol {
       font-family: Georgia, "Times New Roman", serif;
@@ -1116,6 +1188,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
       <span class="rx-meta-val" style="font-weight: 700;">${diagText}</span>
     </div>
   </div>
+  ${vitalsBlockHtml}
   <div class="rx-divider"></div>
   <div class="rx-symbol">℞</div>
 </body>

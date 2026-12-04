@@ -179,14 +179,17 @@ def _vitals_section(cursor, patient_id: str, hospital_id: int, title: str = "Pat
     return _section(
         cursor,
         title,
-        ["Recorded At", "BP", "Pulse (bpm)", "Temp (°F)", "SpO2 (%)", "Weight (kg)", "Height (cm)", "Recorded By"],
+        ["Recorded At", "BP", "Pulse (bpm)", "Temp (°F)", "SpO2 (%)", "RR (/min)", "Weight (kg)", "Height (cm)", "Pain (0-10)", "Blood Glucose", "Recorded By"],
         f"""SELECT COALESCE(recorded_at, record_time, created_at),
                    COALESCE(bp, '—'),
                    pulse,
                    temperature,
                    COALESCE(spo2, oxygen_saturation),
+                   respiratory_rate,
                    weight,
                    height,
+                   pain_score,
+                   blood_sugar,
                    COALESCE(recorded_by, created_by, 'Clinical Staff')
             FROM patient_vitals
             WHERE patient_id = ? AND (hospital_id = ? OR hospital_id IS NULL)

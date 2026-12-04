@@ -1355,23 +1355,28 @@ def record_vitals(db, patient_id, data, username, encounter_id=None, admission_i
 
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT name, last_name FROM patients WHERE patient_id = ?", (patient_id,))
+        cursor.execute("SELECT name, last_name, hospital_id FROM patients WHERE patient_id = ?", (patient_id,))
         p = cursor.fetchone()
         patient_name = f"{p['name']} {p['last_name'] or ''}".strip() if p else None
+        hospital_id = p["hospital_id"] if p and "hospital_id" in p.keys() else 1
         cursor.execute(
             """
             INSERT INTO patient_vitals (
-                patient_id, bp, pulse, temperature, spo2, weight, height, admission_id, encounter_id, recorded_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                hospital_id, patient_id, bp, pulse, temperature, spo2, respiratory_rate, weight, height, pain_score, blood_sugar, admission_id, encounter_id, recorded_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
+                hospital_id,
                 patient_id,
                 str(data.get("bp") or "").strip() or None,
                 parse_int(data.get("pulse")),
                 normalize_temperature_f(data.get("temperature"), strict=True),
                 parse_float(data.get("spo2")),
+                parse_int(data.get("respiratory_rate")),
                 parse_float(data.get("weight")),
                 parse_float(data.get("height")),
+                pain_score,
+                parse_int(data.get("blood_sugar")),
                 admission_id,
                 parse_int(encounter_id),
                 username,
@@ -1617,7 +1622,12 @@ def add_admission(db, patient_id, notes="", hospital_id=None, payer=None):
         )
         open_adm = cursor.fetchone()
         if open_adm:
-            if (open_adm["notes"] or "") == "Inpatient registration":
+            cursor.execute(
+                "SELECT 1 FROM bed_allocations WHERE admission_id = ? AND status = 'active' LIMIT 1",
+                (open_adm["id"],),
+            )
+            has_active_bed = cursor.fetchone() is not None
+            if (open_adm["notes"] or "") == "Inpatient registration" or not has_active_bed:
                 cursor.execute("UPDATE admissions SET notes = ? WHERE id = ?", (notes, open_adm["id"]))
                 if payer:
                     set_admission_payer(cursor, open_adm["id"], payer, patient_id)
@@ -2977,7 +2987,7 @@ def list_doctors_history(db, hospital_id, doctor_name=None, from_date=None, to_d
             clauses.append("DATE(a.appointment_date) <= DATE(?)")
             params.append(to_date)
         if department and department != "All":
-            clauses.append("a.department = ?")
+            clauses.append("LOWER(TRIM(a.department)) = LOWER(TRIM(?))")
             params.append(department)
         
         where_clause = f" WHERE {' AND '.join(clauses)}"
