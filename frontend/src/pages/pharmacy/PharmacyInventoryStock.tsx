@@ -31,6 +31,9 @@ type StockItem = {
   qty_available: number;
   loose_units?: number;
   units_per_strip?: number;
+  pack_size?: string;
+  qty_added?: number;
+  hsn_code?: string;
   qty_quarantine?: number;
   quantity: number;
   unit_price: number;
@@ -78,6 +81,14 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
   const [adjDelta, setAdjDelta] = useState<number>(1);
   const [adjReason, setAdjReason] = useState<string>("Damage / Breakage");
   const [adjRemarks, setAdjRemarks] = useState<string>("");
+  const [adjMedicineName, setAdjMedicineName] = useState<string>("");
+  const [adjManufacturer, setAdjManufacturer] = useState<string>("");
+  const [adjHsnCode, setAdjHsnCode] = useState<string>("");
+  const [adjPackSize, setAdjPackSize] = useState<string>("");
+  const [adjUnitType, setAdjUnitType] = useState<string>("");
+  const [adjBatchNo, setAdjBatchNo] = useState<string>("");
+  const [adjMfgDate, setAdjMfgDate] = useState<string>("");
+  const [adjExpiryDate, setAdjExpiryDate] = useState<string>("");
   const [submittingAdj, setSubmittingAdj] = useState(false);
 
   // Physical Count State
@@ -237,6 +248,18 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
     );
   }, [stock, searchQuery]);
 
+  const resolveUnitsPerStrip = (item: Pick<StockItem, "units_per_strip" | "pack_size">): number => {
+    if (item.units_per_strip && item.units_per_strip > 0) return item.units_per_strip;
+    const packStr = (item.pack_size || "").trim();
+    if (packStr) {
+      const xMatch = packStr.match(/[x*×]\s*(\d+)/i);
+      if (xMatch && parseInt(xMatch[1], 10) > 0) return parseInt(xMatch[1], 10);
+      const nMatch = packStr.match(/(\d+)/);
+      if (nMatch && parseInt(nMatch[1], 10) > 0) return parseInt(nMatch[1], 10);
+    }
+    return 10;
+  };
+
   // Aggregate by medicine
   const medicineAggregates = useMemo(() => {
     const map = new Map<string, {
@@ -244,7 +267,11 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       generic_name?: string;
       manufacturer?: string;
       total_qty: number;
+      total_added: number;
       total_loose: number;
+      stocked_packs: Set<number>;
+      all_packs: Set<number>;
+      total_tablets: number;
       returned_pending: number;
       batch_count: number;
       total_val: number;
@@ -260,12 +287,17 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       const cleanName = item.medicine_name.trim();
       const unitKey = (item.unit_type || "").trim().toLowerCase();
       const key = `${cleanName.toLowerCase()}||${unitKey}`;
+      const pack = resolveUnitsPerStrip(item);
       const existing = map.get(key) || {
         medicine_name: cleanName,
         generic_name: item.generic_name,
         manufacturer: item.manufacturer,
         total_qty: 0,
+        total_added: 0,
         total_loose: 0,
+        stocked_packs: new Set<number>(),
+        all_packs: new Set<number>(),
+        total_tablets: 0,
         returned_pending: 0,
         batch_count: 0,
         total_val: 0,
@@ -277,12 +309,18 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
         supplier_contact_person: item.supplier_contact_person,
       };
 
+      const itemLoose = item.loose_units || 0;
       existing.total_qty += item.qty_available;
-      existing.total_loose += item.loose_units || 0;
+      existing.total_added += item.qty_added ?? item.qty_available;
+      existing.total_loose += itemLoose;
+      existing.total_tablets += item.qty_available * pack + itemLoose;
+      existing.all_packs.add(pack);
+      if (item.qty_available > 0 || itemLoose > 0) {
+        existing.stocked_packs.add(pack);
+      }
       existing.returned_pending += item.qty_quarantine || 0;
       existing.batch_count += 1;
-      const pack = item.units_per_strip && item.units_per_strip > 0 ? item.units_per_strip : 10;
-      existing.total_val += ((item.qty_available + (item.loose_units || 0) / pack) * (item.unit_price || 0));
+      existing.total_val += ((item.qty_available + itemLoose / pack) * (item.unit_price || 0));
       if (!existing.unit_type && item.unit_type) existing.unit_type = item.unit_type;
       if (!existing.manufacturer && item.manufacturer) existing.manufacturer = item.manufacturer;
       if (item.master_reorder_level != null) existing.reorder_level = item.master_reorder_level;
@@ -309,6 +347,23 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
     return medicineAggregates.filter((m) => m.total_qty <= m.reorder_level);
   }, [medicineAggregates]);
 
+  const selectedAdjBatch = useMemo(
+    () => stock.find((s) => s.id === adjBatchId) || null,
+    [stock, adjBatchId]
+  );
+
+  useEffect(() => {
+    if (!selectedAdjBatch) return;
+    setAdjMedicineName(selectedAdjBatch.medicine_name || "");
+    setAdjManufacturer(selectedAdjBatch.manufacturer || "");
+    setAdjHsnCode(selectedAdjBatch.hsn_code || "");
+    setAdjPackSize(selectedAdjBatch.pack_size || "");
+    setAdjUnitType(selectedAdjBatch.unit_type || "Tablet");
+    setAdjBatchNo(selectedAdjBatch.batch_no || "");
+    setAdjMfgDate((selectedAdjBatch.mfg_date || "").slice(0, 10));
+    setAdjExpiryDate((selectedAdjBatch.expiry_date || "").slice(0, 10));
+  }, [selectedAdjBatch, adjustmentModalOpen]);
+
   // Handle submit adjustment
   const handleExecuteAdjustment = async () => {
     if (!adjBatchId) return;
@@ -326,6 +381,14 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
           pharmacy_inventory_id: adjBatchId,
           delta_qty: signedDelta,
           reason: `${adjReason}${adjRemarks ? ` - ${adjRemarks}` : ""}`,
+          medicine_name: adjMedicineName,
+          manufacturer: adjManufacturer,
+          hsn_code: adjHsnCode,
+          pack_size: adjPackSize,
+          unit_type: adjUnitType,
+          batch_no: adjBatchNo,
+          mfg_date: adjMfgDate,
+          expiry_date: adjExpiryDate,
         }),
       });
 
@@ -548,8 +611,12 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   <th style={{ padding: "0.6rem 0.75rem" }}>Brand Name</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Unit / Form</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Active Batches</th>
-                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Total Quantity</th>
-                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }} title="Returned by patients, awaiting release to stock (already counted in Total Quantity)">Returned (Pending)</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Qty Added</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Available Strips</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Tablets per Strip</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Loose Tablets</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Total Available Tablets</th>
+                  <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }} title="Returned by patients, awaiting release to stock">Returned (Pending)</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "right" }}>Stock Value</th>
                   <th style={{ padding: "0.6rem 0.75rem" }}>Earliest Expiry</th>
                   <th style={{ padding: "0.6rem 0.75rem", textAlign: "center" }}>Stock Status</th>
@@ -574,18 +641,27 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                       <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", color: "#475569" }}>
                         {m.batch_count}
                       </td>
-                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700 }}>
-                        {m.total_qty + m.returned_pending}
-                        {m.total_loose > 0 && (
-                          <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "#1B3B5A", marginLeft: "4px" }}>
-                            (+{m.total_loose} tab)
-                          </span>
-                        )}
-                        {m.returned_pending > 0 && (
-                          <div style={{ fontSize: "0.68rem", fontWeight: 500, color: "#64748b" }}>
-                            {m.total_qty} sellable + {m.returned_pending} returned
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 600, color: "#0369a1" }}>
+                        <div>{m.total_added}</div>
+                        {m.unit_type && (
+                          <div style={{ fontSize: "0.7rem", fontWeight: 500, color: "#64748b" }}>
+                            {m.unit_type}
                           </div>
                         )}
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700 }}>
+                        {m.total_qty}
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", color: "#475569" }}>
+                        {Array.from(m.stocked_packs.size > 0 ? m.stocked_packs : m.all_packs)
+                          .sort((a, b) => a - b)
+                          .join(" / ")}
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 600, color: m.total_loose > 0 ? "#1B3B5A" : "#94a3b8" }}>
+                        {m.total_loose}
+                      </td>
+                      <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700, color: "#0f172a" }}>
+                        {m.total_tablets}
                       </td>
                       <td style={{ padding: "0.6rem 0.75rem", textAlign: "center", fontWeight: 700, color: m.returned_pending ? "#b45309" : "#94a3b8" }}>
                         {m.returned_pending || "-"}
@@ -722,7 +798,11 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                   <th style={{ padding: "0.5rem 0.75rem" }}>Batch No</th>
                   <th style={{ padding: "0.5rem 0.75rem" }}>Mfg Date</th>
                   <th style={{ padding: "0.5rem 0.75rem" }}>Expiry Date</th>
-                  <th style={{ padding: "0.5rem 0.75rem", textAlign: "center" }}>Available Qty</th>
+                  <th style={{ padding: "0.5rem 0.75rem", textAlign: "center" }}>Qty Added</th>
+                  <th style={{ padding: "0.5rem 0.75rem", textAlign: "center" }}>Available Strips</th>
+                  <th style={{ padding: "0.5rem 0.75rem", textAlign: "center" }}>Tablets per Strip</th>
+                  <th style={{ padding: "0.5rem 0.75rem", textAlign: "center" }}>Loose Tablets</th>
+                  <th style={{ padding: "0.5rem 0.75rem", textAlign: "center" }}>Total Available Tablets</th>
                   <th style={{ padding: "0.5rem 0.75rem", textAlign: "right" }}>Unit Rate</th>
                   <th style={{ padding: "0.5rem 0.75rem" }}>Supplier Name</th>
                   <th style={{ padding: "0.5rem 0.75rem" }}>Contact Number</th>
@@ -734,6 +814,9 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                 {filteredStock.map((b) => {
                   const isExpired = b.expiry_date && new Date(b.expiry_date) < new Date();
                   const isNearExp = b.expiry_date && !isExpired && (new Date(b.expiry_date).getTime() - new Date().getTime()) < (30 * 24 * 60 * 60 * 1000);
+                  const pack = resolveUnitsPerStrip(b);
+                  const loose = b.loose_units || 0;
+                  const totalTablets = b.qty_available * pack + loose;
 
                   return (
                     <tr key={b.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
@@ -744,13 +827,25 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                       <td style={{ padding: "0.5rem 0.75rem", fontWeight: isExpired ? 700 : 500, color: isExpired ? "#dc2626" : "#334155" }}>
                         {b.expiry_date || "-"}
                       </td>
+                      <td style={{ padding: "0.5rem 0.75rem", textAlign: "center", fontWeight: 600, color: "#0369a1" }}>
+                        <div>{b.qty_added ?? b.qty_available}</div>
+                        {b.unit_type && (
+                          <div style={{ fontSize: "0.68rem", fontWeight: 500, color: "#64748b" }}>
+                            {b.unit_type}
+                          </div>
+                        )}
+                      </td>
                       <td style={{ padding: "0.5rem 0.75rem", textAlign: "center", fontWeight: 700 }}>
                         {b.qty_available}
-                        {(b.loose_units || 0) > 0 && (
-                          <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "#1B3B5A", marginLeft: "4px" }}>
-                            (+{b.loose_units} tab)
-                          </span>
-                        )}
+                      </td>
+                      <td style={{ padding: "0.5rem 0.75rem", textAlign: "center", color: "#475569" }}>
+                        {pack}
+                      </td>
+                      <td style={{ padding: "0.5rem 0.75rem", textAlign: "center", fontWeight: 600, color: loose > 0 ? "#1B3B5A" : "#94a3b8" }}>
+                        {loose}
+                      </td>
+                      <td style={{ padding: "0.5rem 0.75rem", textAlign: "center", fontWeight: 700, color: "#0f172a" }}>
+                        {totalTablets}
                       </td>
                       <td style={{ padding: "0.5rem 0.75rem", textAlign: "right" }}>₹{b.unit_price}</td>
                       <td style={{ padding: "0.5rem 0.75rem", fontWeight: 600, color: "#0f172a" }}>
@@ -1136,7 +1231,7 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
       {/* Stock Adjustment Modal */}
       {adjustmentModalOpen && (
         <Modal open={adjustmentModalOpen} onClose={() => setAdjustmentModalOpen(false)}>
-          <div style={{ padding: "1.5rem", maxWidth: "500px" }}>
+          <div style={{ padding: "1.5rem", maxWidth: "660px" }}>
             <h3 style={{ margin: "0 0 0.5rem 0", color: "#0f172a" }}>Manual Stock Adjustment</h3>
             <p style={{ margin: "0 0 1rem 0", fontSize: "0.85rem", color: "#64748b" }}>
               Permission-controlled stock quantity correction with mandatory audit logging.
@@ -1159,6 +1254,65 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                 ))}
               </select>
             </div>
+
+            {selectedAdjBatch && (
+              <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "0.75rem", marginBottom: "1rem" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: "0.65rem" }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginBottom: "2px" }}>Medicine Name</label>
+                    <input type="text" className="ui-input" style={{ width: "100%", padding: "0.35rem 0.45rem", fontSize: "0.8rem", border: "1px solid #cbd5e1", borderRadius: "5px" }} value={adjMedicineName} placeholder="Medicine name..." onChange={(e) => setAdjMedicineName(e.target.value)} />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginBottom: "2px" }}>Manufacturer</label>
+                    <input type="text" className="ui-input" style={{ width: "100%", padding: "0.35rem 0.45rem", fontSize: "0.8rem", border: "1px solid #cbd5e1", borderRadius: "5px" }} value={adjManufacturer} placeholder="Company" onChange={(e) => setAdjManufacturer(e.target.value)} />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginBottom: "2px" }}>HSN</label>
+                    <input type="text" className="ui-input" style={{ width: "100%", padding: "0.35rem 0.45rem", fontSize: "0.8rem", border: "1px solid #cbd5e1", borderRadius: "5px" }} value={adjHsnCode} placeholder="HSN" onChange={(e) => setAdjHsnCode(e.target.value)} />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginBottom: "2px" }}>Pack</label>
+                    <input type="text" className="ui-input" style={{ width: "100%", padding: "0.35rem 0.45rem", fontSize: "0.8rem", border: "1px solid #cbd5e1", borderRadius: "5px" }} value={adjPackSize} placeholder="e.g. 10x10" onChange={(e) => setAdjPackSize(e.target.value)} />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginBottom: "2px" }}>Unit / Form</label>
+                    <select className="ui-input" style={{ width: "100%", padding: "0.35rem 0.45rem", fontSize: "0.8rem", border: "1px solid #cbd5e1", borderRadius: "5px" }} value={adjUnitType} onChange={(e) => setAdjUnitType(e.target.value)}>
+                      <option value="Tablet">Tablet</option>
+                      <option value="Capsule">Capsule</option>
+                      <option value="Syrup / Bottle">Syrup / Bottle</option>
+                      <option value="Injection / Vial">Injection / Vial</option>
+                      <option value="Syringe">Syringe</option>
+                      <option value="Ampoule">Ampoule</option>
+                      <option value="Drops">Drops</option>
+                      <option value="Ointment / Tube">Ointment / Tube</option>
+                      <option value="Inhaler">Inhaler</option>
+                      <option value="Strip">Strip</option>
+                      <option value="Box">Box</option>
+                      <option value="IV Fluid Bottle">IV Fluid Bottle</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginBottom: "2px" }}>Batch No</label>
+                    <input type="text" className="ui-input" style={{ width: "100%", padding: "0.35rem 0.45rem", fontSize: "0.8rem", border: "1px solid #cbd5e1", borderRadius: "5px" }} value={adjBatchNo} onChange={(e) => setAdjBatchNo(e.target.value)} />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginBottom: "2px" }}>Mfg Date</label>
+                    <input type="date" className="ui-input" style={{ width: "100%", padding: "0.35rem 0.45rem", fontSize: "0.8rem", border: "1px solid #cbd5e1", borderRadius: "5px" }} value={adjMfgDate} onChange={(e) => setAdjMfgDate(e.target.value)} />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginBottom: "2px" }}>Expiry Date</label>
+                    <input type="date" className="ui-input" style={{ width: "100%", padding: "0.35rem 0.45rem", fontSize: "0.8rem", border: "1px solid #cbd5e1", borderRadius: "5px" }} value={adjExpiryDate} onChange={(e) => setAdjExpiryDate(e.target.value)} />
+                  </div>
+                </div>
+                <div style={{ marginTop: "0.55rem", fontSize: "0.75rem", color: "#475569", display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+                  <span><strong>Available Strips:</strong> {selectedAdjBatch.qty_available}</span>
+                  <span><strong>Tablets / Strip:</strong> {resolveUnitsPerStrip(selectedAdjBatch)}</span>
+                  <span><strong>Loose Tablets:</strong> {selectedAdjBatch.loose_units || 0}</span>
+                  <span><strong>Total Tablets:</strong> {selectedAdjBatch.qty_available * resolveUnitsPerStrip(selectedAdjBatch) + (selectedAdjBatch.loose_units || 0)}</span>
+                </div>
+              </div>
+            )}
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1rem" }}>
               <div>

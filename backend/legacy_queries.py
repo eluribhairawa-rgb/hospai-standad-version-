@@ -6085,10 +6085,24 @@ def list_inventory_items(db, stock_source=None):
                    m.category AS medicine_category,
                    m.generic_name AS generic_name,
                    COALESCE(
-                       NULLIF((SELECT gri.manufacturer FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), ''),
+                       NULLIF((SELECT gri.manufacturer FROM goods_receipt_items gri WHERE LOWER(gri.medicine_name) = LOWER(pi.medicine_name) AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), ''),
                        NULLIF(m.manufacturer, ''),
+                       NULLIF((SELECT gri2.manufacturer FROM goods_receipt_items gri2 WHERE LOWER(gri2.medicine_name) = LOWER(pi.medicine_name) AND NULLIF(gri2.manufacturer, '') IS NOT NULL ORDER BY gri2.id DESC LIMIT 1), ''),
                        ''
                    ) AS manufacturer,
+                   COALESCE(
+                       NULLIF((SELECT gri.hsn_code FROM goods_receipt_items gri WHERE LOWER(gri.medicine_name) = LOWER(pi.medicine_name) AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), ''),
+                       NULLIF(m.hsn_code, ''),
+                       NULLIF((SELECT gri2.hsn_code FROM goods_receipt_items gri2 WHERE LOWER(gri2.medicine_name) = LOWER(pi.medicine_name) AND NULLIF(gri2.hsn_code, '') IS NOT NULL ORDER BY gri2.id DESC LIMIT 1), ''),
+                       ''
+                   ) AS hsn_code,
+                   COALESCE(
+                       (SELECT SUM(sm.delta_qty)
+                        FROM stock_movements sm
+                        WHERE sm.pharmacy_inventory_id = pi.id
+                          AND (sm.movement_type = 'receipt' OR (sm.movement_type = 'adjustment' AND sm.delta_qty > 0))),
+                       pi.qty_available
+                   ) AS qty_added,
                    COALESCE((SELECT gri.pack_size FROM goods_receipt_items gri WHERE gri.medicine_name = pi.medicine_name AND gri.batch_no IS NOT DISTINCT FROM pi.batch_no ORDER BY gri.id DESC LIMIT 1), '') AS pack_size,
                    COALESCE(ps_batch.supplier_name, ps_po.supplier_name, ps_pr.supplier_name, ps_def.supplier_name) AS supplier_name,
                    COALESCE(ps_batch.phone, ps_po.phone, ps_pr.phone, ps_def.phone) AS supplier_phone,
@@ -6470,6 +6484,8 @@ def verify_goods_receipt(db, grn_id, actor=None):
                 raise ValueError(f"Goods-receipt line for {item['medicine_name']} has no valid stock_source.")
             item_unit_type = item["unit_type"]
             item_mfg_date = item["mfg_date"]
+            item_pack_size = item["pack_size"] if "pack_size" in item.keys() else ""
+            item_units_per_strip = _resolve_units_per_strip({"pack_size": item_pack_size})
             cursor.execute(
                 """
                 SELECT id, qty_available, qty_damaged, unit_price FROM pharmacy_inventory
@@ -6487,10 +6503,11 @@ def verify_goods_receipt(db, grn_id, actor=None):
                     """
                     UPDATE pharmacy_inventory
                     SET qty_available=?, qty_damaged=?, quantity=?, unit_price=?, purchase_price=?,
-                        mfg_date=COALESCE(?, mfg_date)
+                        mfg_date=COALESCE(?, mfg_date),
+                        units_per_strip = CASE WHEN COALESCE(units_per_strip, 0) <= 0 THEN ? ELSE units_per_strip END
                     WHERE id=?
                     """,
-                    (new_available, new_damaged, new_available, up, purchase_price, item_mfg_date, existing_batch["id"]),
+                    (new_available, new_damaged, new_available, up, purchase_price, item_mfg_date, item_units_per_strip, existing_batch["id"]),
                 )
                 batch_id = existing_batch["id"]
             else:
@@ -6513,10 +6530,10 @@ def verify_goods_receipt(db, grn_id, actor=None):
                     """
                     INSERT INTO pharmacy_inventory (
                         medicine_id, medicine_name, batch_no, mfg_date, expiry_date, qty_available, qty_damaged, quantity,
-                        reorder_level, unit_price, stock_condition, stock_source, batch_status, purchase_price, mrp, unit_type, supplier_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'proper', ?, 'available', ?, ?, ?, ?)
+                        reorder_level, unit_price, stock_condition, stock_source, batch_status, purchase_price, mrp, unit_type, supplier_id, units_per_strip
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'proper', ?, 'available', ?, ?, ?, ?, ?)
                     """,
-                    (item["medicine_id"], item["medicine_name"], item["batch_no"], item_mfg_date, item["expiry_date"], accepted, damaged, accepted, batch_reorder_level, unit_price, item_source, purchase_price, mrp, item_unit_type, supplier_id),
+                    (item["medicine_id"], item["medicine_name"], item["batch_no"], item_mfg_date, item["expiry_date"], accepted, damaged, accepted, batch_reorder_level, unit_price, item_source, purchase_price, mrp, item_unit_type, supplier_id, item_units_per_strip),
                 )
                 batch_id = cursor.lastrowid
             if accepted:
@@ -6546,15 +6563,91 @@ def create_stock_adjustment(db, data, username):
         new_qty = (batch["qty_available"] or 0) + delta
         if new_qty < 0:
             raise ValueError("Adjustment would make available quantity negative.")
+        medicine_name = str(data.get("medicine_name") or "").strip()
+        manufacturer = str(data.get("manufacturer") or "").strip()
+        hsn_code = str(data.get("hsn_code") or "").strip()
+        pack_size = str(data.get("pack_size") or "").strip()
+        unit_type = str(data.get("unit_type") or "").strip()
+        batch_no = str(data.get("batch_no") or "").strip()
+        mfg_date = str(data.get("mfg_date") or "").strip()
+        expiry_date = str(data.get("expiry_date") or "").strip()
+        resolved_pack = _resolve_units_per_strip({"pack_size": pack_size}) if pack_size else None
+
+        orig_med_name = batch["medicine_name"]
+        orig_batch_no = batch["batch_no"]
+
         cursor.execute(
-            "UPDATE pharmacy_inventory SET qty_available = ?, quantity = ? WHERE id = ?",
-            (new_qty, new_qty, batch_id),
+            """
+            UPDATE pharmacy_inventory
+            SET qty_available = ?,
+                quantity = ?,
+                medicine_name = COALESCE(NULLIF(?, ''), medicine_name),
+                unit_type = COALESCE(NULLIF(?, ''), unit_type),
+                batch_no = COALESCE(NULLIF(?, ''), batch_no),
+                mfg_date = COALESCE(NULLIF(?, ''), mfg_date),
+                expiry_date = COALESCE(NULLIF(?, ''), expiry_date),
+                units_per_strip = COALESCE(?, units_per_strip)
+            WHERE id = ?
+            """,
+            (
+                new_qty,
+                new_qty,
+                medicine_name,
+                unit_type,
+                batch_no,
+                mfg_date,
+                expiry_date,
+                resolved_pack,
+                batch_id,
+            ),
         )
+        if manufacturer or hsn_code or pack_size or medicine_name or batch_no:
+            cursor.execute(
+                """
+                UPDATE goods_receipt_items
+                SET medicine_name = COALESCE(NULLIF(?, ''), medicine_name),
+                    batch_no = COALESCE(NULLIF(?, ''), batch_no),
+                    manufacturer = COALESCE(NULLIF(?, ''), manufacturer),
+                    hsn_code = COALESCE(NULLIF(?, ''), hsn_code),
+                    pack_size = COALESCE(NULLIF(?, ''), pack_size)
+                WHERE LOWER(medicine_name) = LOWER(?) AND batch_no IS NOT DISTINCT FROM ?
+                """,
+                (
+                    medicine_name,
+                    batch_no,
+                    manufacturer,
+                    hsn_code,
+                    pack_size,
+                    orig_med_name,
+                    orig_batch_no,
+                ),
+            )
+        if manufacturer or hsn_code:
+            cursor.execute(
+                """
+                UPDATE medicines
+                SET manufacturer = COALESCE(NULLIF(?, ''), manufacturer),
+                    hsn_code = COALESCE(NULLIF(?, ''), hsn_code)
+                WHERE id = ? OR LOWER(name) = LOWER(?)
+                """,
+                (manufacturer, hsn_code, batch["medicine_id"], orig_med_name),
+            )
         cursor.execute(
             "INSERT INTO stock_adjustments (pharmacy_inventory_id, delta_qty, reason, adjusted_by) VALUES (?, ?, ?, ?)",
             (batch_id, delta, reason, username),
         )
         adjustment_id = cursor.lastrowid
+        if delta != 0:
+            record_stock_movement(
+                cursor,
+                batch_id,
+                batch["stock_source"] or "CASH",
+                "adjustment",
+                delta,
+                ref_table="stock_adjustments",
+                ref_id=adjustment_id,
+                actor=username,
+            )
         conn.commit()
         return adjustment_id
 
@@ -6799,7 +6892,7 @@ def _resolve_units_per_strip(batch_row, requested_pack=None):
         pass
     pack_size = str(batch_row.get("pack_size") or "").strip()
     if pack_size:
-        x_match = re.search(r"x\s*(\d+)", pack_size, re.IGNORECASE)
+        x_match = re.search(r"[x*×]\s*(\d+)", pack_size, re.IGNORECASE)
         if x_match and int(x_match.group(1)) > 0:
             return int(x_match.group(1))
         n_match = re.search(r"(\d+)", pack_size)
