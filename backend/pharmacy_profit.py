@@ -296,8 +296,8 @@ def _fetch_returns(cursor, start, end, q=None):
         f"""
         SELECT {_key('ps.medicine_name')} AS mkey,
                SUM(r.quantity) AS qty_returned,
-               COALESCE(SUM(r.quantity) FILTER (WHERE r.status <> 'rejected'), 0) AS qty_restocked,
-               SUM(ROUND(CAST(r.quantity * COALESCE(NULLIF(ps.unit_price, 0), ps.amount / NULLIF(ps.quantity, 0), 0) AS numeric), 2)) AS refund
+               COALESCE(SUM(r.quantity) FILTER (WHERE r.status = 'released'), 0) AS qty_restocked,
+               COALESCE(SUM(ROUND(CAST(r.quantity * COALESCE(NULLIF(ps.unit_price, 0), ps.amount / NULLIF(ps.quantity, 0), 0) AS numeric), 2)) FILTER (WHERE r.status = 'released'), 0) AS refund
         FROM pharmacy_returns r
         JOIN pharmacy_sales ps ON ps.id = r.original_sale_id{join}
         WHERE r.created_at >= ? AND r.created_at < ?{clause}

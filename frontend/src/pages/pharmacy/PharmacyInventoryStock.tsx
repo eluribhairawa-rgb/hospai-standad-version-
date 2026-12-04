@@ -68,6 +68,8 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
   const [loading, setLoading] = useState(false);
   const [patientReturns, setPatientReturns] = useState<any[]>([]);
   const [reviewingReturn, setReviewingReturn] = useState<number | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<any | null>(null);
+  const [rejectReason, setRejectReason] = useState<string>("");
   const [stock, setStock] = useState<StockItem[]>([]);
   const [ledgerMovements, setLedgerMovements] = useState<StockMovement[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -219,12 +221,25 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
     }
   };
 
-  // Release puts the returned units back into saleable stock; reject writes them off.
-  const reviewReturn = async (id: number, action: "release" | "reject") => {
+  // Approve & refund moves returned units back to available stock; reject writes them off without refund.
+  const reviewReturn = async (id: number, action: "release" | "reject", reasonText?: string) => {
     setReviewingReturn(id);
     try {
-      await apiFetch(`/api/pharmacy/returns/${id}/${action}`, { method: "POST", body: JSON.stringify(action === "reject" ? { reason: "Returned medicine not fit for resale" } : {}) });
-      setNotice({ type: "success", message: action === "release" ? "Returned medicine added back to available stock." : "Returned medicine written off." });
+      const res = await apiFetch<{ status: string; refund_amount?: number }>(`/api/pharmacy/returns/${id}/${action}`, {
+        method: "POST",
+        body: JSON.stringify(action === "reject" ? { reason: reasonText || "" } : {}),
+      });
+      if (action === "release") {
+        const refAmt = Number(res?.refund_amount || 0);
+        setNotice({
+          type: "success",
+          message: `Return approved, added to stock${refAmt > 0 ? `, and refund of ₹${refAmt.toFixed(2)} processed` : ""}.`,
+        });
+      } else {
+        setNotice({ type: "success", message: "Return rejected without refund. Stock kept out of saleable inventory." });
+      }
+      setRejectTarget(null);
+      setRejectReason("");
       await Promise.all([loadPatientReturns(), loadStock(), loadLedger()]);
     } catch (err) {
       reportError(setNotice, err as any, `Failed to ${action} return`);
@@ -994,25 +1009,44 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
                     <td style={{ padding: "0.5rem 0.75rem" }}>{r.patient_name || "-"}<div style={{ fontSize: "0.72rem", color: "#64748b", fontFamily: "monospace" }}>{r.patient_id || ""}</div></td>
                     <td style={{ padding: "0.5rem 0.75rem" }}>{r.medicine_name}</td>
                     <td style={{ padding: "0.5rem 0.75rem", textAlign: "center", fontWeight: 700 }}>{r.quantity}</td>
-                    <td style={{ padding: "0.5rem 0.75rem", textAlign: "right" }}>₹{Number(r.refund_amount || 0).toFixed(2)}</td>
-                    <td style={{ padding: "0.5rem 0.75rem", color: "#475569" }}>{r.reason}</td>
+                    <td style={{ padding: "0.5rem 0.75rem", textAlign: "right" }}>
+                      {r.status === "released" ? (
+                        <span style={{ fontWeight: 700, color: "#166534" }}>₹{Number(r.refund_amount || 0).toFixed(2)}</span>
+                      ) : r.status === "rejected" ? (
+                        <span style={{ color: "#991b1b", fontSize: "0.78rem" }}>₹0.00 (No refund)</span>
+                      ) : (
+                        <span style={{ color: "#64748b", fontSize: "0.78rem" }}>
+                          ₹0.00{Number(r.estimated_refund_amount || 0) > 0 ? ` (Est. ₹${Number(r.estimated_refund_amount).toFixed(2)})` : ""}
+                        </span>
+                      )}
+                    </td>
+                    <td style={{ padding: "0.5rem 0.75rem", color: "#475569" }}>
+                      <div>{r.reason}</div>
+                      {r.status === "rejected" && r.rejection_reason && (
+                        <div style={{ fontSize: "0.72rem", color: "#991b1b", marginTop: "2px" }}>
+                          Rejected: {r.rejection_reason}
+                        </div>
+                      )}
+                    </td>
                     <td style={{ padding: "0.5rem 0.75rem", color: "#64748b", fontSize: "0.78rem" }}>{String(r.created_at || "").slice(0, 16).replace("T", " ")}</td>
                     <td style={{ padding: "0.5rem 0.75rem" }}>
                       <span style={{ padding: "2px 8px", borderRadius: "12px", fontSize: "0.72rem", fontWeight: 700,
                         background: r.status === "quarantined" ? "#fef3c7" : r.status === "released" ? "#dcfce7" : "#fee2e2",
                         color: r.status === "quarantined" ? "#92400e" : r.status === "released" ? "#166534" : "#991b1b" }}>
-                        {r.status === "quarantined" ? "Pending review" : r.status === "released" ? "Added to stock" : "Written off"}
+                        {r.status === "quarantined" ? "Pending inspection" : r.status === "released" ? "Approved & Refunded" : "Rejected"}
                       </span>
                     </td>
                     <td style={{ padding: "0.5rem 0.75rem", whiteSpace: "nowrap" }}>
                       <div style={{ display: "flex", gap: "0.4rem" }}>
                         {r.status === "quarantined" && (
                           <>
-                            <Button type="button" size="sm" variant="secondary" disabled={reviewingReturn === r.id} onClick={() => void reviewReturn(r.id, "release")}>Add to Stock</Button>
-                            <Button type="button" size="sm" variant="ghost" disabled={reviewingReturn === r.id} onClick={() => void reviewReturn(r.id, "reject")}>Write Off</Button>
+                            <Button type="button" size="sm" variant="secondary" disabled={reviewingReturn === r.id} onClick={() => void reviewReturn(r.id, "release")}>Approve &amp; Refund</Button>
+                            <Button type="button" size="sm" variant="ghost" disabled={reviewingReturn === r.id} onClick={() => { setRejectTarget(r); setRejectReason(""); }}>Reject</Button>
                           </>
                         )}
-                        <Button type="button" size="sm" variant="ghost" onClick={() => void fetchAndPrintCreditNote(r.id).catch((err) => reportError(setNotice, err as any, "Unable to print credit note"))}>Credit Note</Button>
+                        {r.status === "released" && (
+                          <Button type="button" size="sm" variant="ghost" onClick={() => void fetchAndPrintCreditNote(r.id).catch((err) => reportError(setNotice, err as any, "Unable to print credit note"))}>Credit Note</Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1308,6 +1342,42 @@ export default function PharmacyInventoryStock({ setNotice, onNavigate }: Props)
             Initiate Transfer
           </Button>
         </div>
+      )}
+
+      {/* Reject Return Reason Modal */}
+      {rejectTarget && (
+        <Modal open={!!rejectTarget} onClose={() => reviewingReturn === null && setRejectTarget(null)}>
+          <div style={{ padding: "1.5rem", maxWidth: "460px" }}>
+            <h3 style={{ margin: "0 0 0.5rem 0", color: "#991b1b" }}>Reject Medicine Return</h3>
+            <p style={{ margin: "0 0 1rem 0", fontSize: "0.875rem", color: "#475569" }}>
+              Rejecting <strong>{rejectTarget.medicine_name}</strong> (Qty: {rejectTarget.quantity}) keeps it out of saleable inventory and issues <strong>no refund</strong>.
+            </p>
+            <div style={{ marginBottom: "1.25rem" }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: "4px" }}>
+                Rejection Reason *:
+              </label>
+              <Input
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="e.g. Broken seal, damaged strip, expired..."
+              />
+            </div>
+            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+              <Button type="button" variant="secondary" disabled={reviewingReturn !== null} onClick={() => setRejectTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                className="primary"
+                style={{ background: "#dc2626", borderColor: "#dc2626" }}
+                disabled={reviewingReturn !== null || !rejectReason.trim()}
+                onClick={() => void reviewReturn(rejectTarget.id, "reject", rejectReason.trim())}
+              >
+                {reviewingReturn === rejectTarget.id ? "Rejecting..." : "Confirm Reject"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {/* Delete Stock Batch Confirmation Modal */}

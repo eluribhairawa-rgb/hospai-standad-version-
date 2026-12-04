@@ -275,9 +275,9 @@ def pharmacy_returns_create(request: Request, payload: dict = Body(...), db: Ses
         log_audit_event(db, user, client_ip(request), "reduce_insurance_issue", "pharmacy_sales", str(payload.get("original_sale_id")),
                         {"quantity": payload.get("quantity"), "reason": payload.get("reason")})
         return {"return_id": None, "insurance_bill_reduced": True}
-    log_audit_event(db, user, client_ip(request), "create", "pharmacy_returns", str(return_id), {})
-    note = lq.get_pharmacy_return_receipt(db, return_id)
-    return {"return_id": return_id, "refund_amount": note["refund_amount"] if note else None}
+    log_audit_event(db, user, client_ip(request), "create", "pharmacy_returns", str(return_id),
+                    {"original_sale_id": payload.get("original_sale_id"), "quantity": payload.get("quantity"), "reason": payload.get("reason"), "status": "quarantined"})
+    return {"return_id": return_id, "status": "quarantined", "refund_amount": 0.0}
 
 
 @router.get("/returns/{return_id}/credit-note")
@@ -286,30 +286,37 @@ def pharmacy_return_credit_note(return_id: int, db: Session = Depends(get_db),
     note = lq.get_pharmacy_return_receipt(db, return_id)
     if not note:
         raise HTTPException(status_code=404, detail="Return not found.")
+    if note.get("status") != "released":
+        raise HTTPException(status_code=400, detail="Credit note is only issued after pharmacist approval.")
     return {"credit_note": note}
 
 
 @router.post("/returns/{return_id}/release")
 def pharmacy_returns_release(return_id: int, request: Request, db: Session = Depends(get_db),
-                              user: dict = Depends(require_permissions("pharmacy.return"))):
+                              user: dict = Depends(require_permissions("pharmacy.return", "pharmacy.adjust"))):
     try:
-        lq.release_pharmacy_return(db, return_id, user.get("username"))
+        result = lq.release_pharmacy_return(db, return_id, user.get("username"))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    log_audit_event(db, user, client_ip(request), "release", "pharmacy_returns", str(return_id), {})
-    return {"status": "ok"}
+    log_audit_event(db, user, client_ip(request), "release", "pharmacy_returns", str(return_id),
+                    {"status": "released", "refund_amount": result["refund_amount"]})
+    return {"status": "ok", "return_id": return_id, "refund_amount": result["refund_amount"]}
 
 
 @router.post("/returns/{return_id}/reject")
 def pharmacy_returns_reject(return_id: int, request: Request, payload: dict = Body(default={}), db: Session = Depends(get_db),
-                             user: dict = Depends(require_permissions("pharmacy.return"))):
+                             user: dict = Depends(require_permissions("pharmacy.return", "pharmacy.adjust"))):
     payload = payload or {}
+    reason = str(payload.get("reason") or "").strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="A rejection reason is required.")
     try:
-        lq.reject_pharmacy_return(db, return_id, user.get("username"), reason=payload.get("reason"))
+        lq.reject_pharmacy_return(db, return_id, user.get("username"), reason=reason)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    log_audit_event(db, user, client_ip(request), "reject", "pharmacy_returns", str(return_id), {})
-    return {"status": "ok"}
+    log_audit_event(db, user, client_ip(request), "reject", "pharmacy_returns", str(return_id),
+                    {"status": "rejected", "reason": reason})
+    return {"status": "ok", "return_id": return_id}
 
 
 @router.get("/invoices")

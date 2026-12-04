@@ -101,7 +101,7 @@ type PharmacySummary = {
     today_refund: number;
     pending_review_units: number;
     pending_review_count: number;
-    recent: { id: number; credit_note_no: string; patient_name: string; uhid: string; medicine_name: string; quantity: number; refund_amount: number; reason?: string; status?: string; date_time: string }[];
+    recent: { id: number; credit_note_no: string; patient_name: string; uhid: string; medicine_name: string; quantity: number; refund_amount: number; reason?: string; rejection_reason?: string; status?: string; date_time: string }[];
   };
   sales_trend?: { date: string; op_amount: number; ip_amount: number; er_amount: number }[];
   today_activity?: {
@@ -1647,20 +1647,29 @@ export default function PharmacyOverview({ setNotice, onNavigate }: Props) {
                   <td style={{ padding: "8px 10px", color: "#334155" }}>{r.medicine_name}</td>
                   <td style={{ padding: "8px 10px", textAlign: "center", fontWeight: 700 }}>{r.quantity}</td>
                   <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 700 }}>₹{r.refund_amount.toFixed(2)}</td>
-                  <td style={{ padding: "8px 10px", color: "#475569" }}>{r.reason || "-"}</td>
+                  <td style={{ padding: "8px 10px", color: "#475569" }}>
+                    <div>{r.reason || "-"}</div>
+                    {r.status === "rejected" && r.rejection_reason && (
+                      <div style={{ fontSize: "11px", color: "#991b1b" }}>Rejected: {r.rejection_reason}</div>
+                    )}
+                  </td>
                   <td style={{ padding: "8px 10px" }}>
                     <span style={{ fontSize: "11px", fontWeight: 700, padding: "2px 8px", borderRadius: "4px",
                       background: r.status === "quarantined" ? "#fef3c7" : r.status === "released" ? "#dcfce7" : "#fee2e2",
                       color: r.status === "quarantined" ? "#92400e" : r.status === "released" ? "#166534" : "#991b1b" }}>
-                      {r.status === "quarantined" ? "Pending review" : r.status === "released" ? "Added to stock" : "Written off"}
+                      {r.status === "quarantined" ? "Pending inspection" : r.status === "released" ? "Approved & Refunded" : "Rejected"}
                     </span>
                   </td>
                   <td style={{ padding: "8px 10px", color: "#64748b", fontSize: "11.5px" }}>{r.date_time.replace("T", " ")}</td>
                   <td style={{ padding: "8px 10px" }}>
-                    <button type="button" onClick={() => void fetchAndPrintCreditNote(r.id).catch((err) => setNotice({ type: "error", message: err instanceof Error ? err.message : "Unable to print credit note." }))}
-                      style={{ fontSize: "11.5px", fontWeight: 700, color: "#1B3B5A", background: "#f0fdfa", border: "1px solid #ccfbf1", borderRadius: "6px", padding: "3px 9px", cursor: "pointer", whiteSpace: "nowrap" }}>
-                      Credit Note
-                    </button>
+                    {r.status === "released" ? (
+                      <button type="button" onClick={() => void fetchAndPrintCreditNote(r.id).catch((err) => setNotice({ type: "error", message: err instanceof Error ? err.message : "Unable to print credit note." }))}
+                        style={{ fontSize: "11.5px", fontWeight: 700, color: "#1B3B5A", background: "#f0fdfa", border: "1px solid #ccfbf1", borderRadius: "6px", padding: "3px 9px", cursor: "pointer", whiteSpace: "nowrap" }}>
+                        Credit Note
+                      </button>
+                    ) : (
+                      <span style={{ fontSize: "11px", color: "#94a3b8" }}>-</span>
+                    )}
                   </td>
                 </tr>
               ))}

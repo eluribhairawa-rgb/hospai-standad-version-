@@ -1817,6 +1817,8 @@ class PharmacyReturns(Base):
     created_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime, server_default=text('CURRENT_TIMESTAMP'))
     reviewed_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime)
     idempotency_key: Mapped[Optional[str]] = mapped_column(Text)
+    rejection_reason: Mapped[Optional[str]] = mapped_column(Text)
+    refund_amount: Mapped[Optional[float]] = mapped_column(REAL, server_default=text('0'))
 
 
 class PharmacySales(Base):

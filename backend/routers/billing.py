@@ -1,6 +1,8 @@
 from datetime import datetime
+from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -13,8 +15,45 @@ from common import (
 )
 import legacy_queries as lq
 import legacy_sql
+import billing_integrity as bi
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
+
+
+class InvoiceCorrectRequest(BaseModel):
+    subtotal: Optional[str | float] = None
+    tax: Optional[str | float] = None
+    discount: Optional[str | float] = None
+    total_amount: Optional[str | float] = None
+    reason: str = Field(..., min_length=1)
+
+
+class ReasonRequest(BaseModel):
+    reason: str = Field(..., min_length=1)
+
+
+class InvoiceRefundRequest(BaseModel):
+    invoice_id: int
+    original_payment_id: Optional[int] = None
+    amount: str | float
+    reason: str = Field(..., min_length=1)
+    refund_method: str = "cash"
+    notes: Optional[str] = ""
+    idempotency_key: Optional[str] = None
+
+
+class CreditNoteCreateRequest(BaseModel):
+    invoice_id: int
+    subtotal: str | float
+    gst_rate: str | float = "0"
+    cgst_amount: str | float = "0"
+    sgst_amount: str | float = "0"
+    igst_amount: str | float = "0"
+    total_amount: Optional[str | float] = None
+    reason: str = Field(..., min_length=1)
+    notes: Optional[str] = ""
+    submit: bool = False
+    idempotency_key: Optional[str] = None
 
 
 @router.get("/invoices")
@@ -43,17 +82,43 @@ def billing_create_invoice(request: Request, payload: dict = Body(...), db: Sess
 
 @router.put("/invoices/{invoice_id}")
 def billing_update_invoice(invoice_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
-                            user: dict = Depends(require_permissions("billing.write"))):
-    if not lq.update_invoice(db, invoice_id, payload):
-        raise HTTPException(status_code=404, detail="Invoice not found")
-    log_audit_event(db, user, client_ip(request), "update", "billing_invoices", str(invoice_id), {"invoice_id": invoice_id})
-    return {"status": "ok"}
+                            user: dict = Depends(require_permissions("billing.write")),
+                            hospital_id: int = Depends(current_hospital_id)):
+    res = bi.update_invoice_metadata_only(db, hospital_id, invoice_id, payload, user)
+    log_audit_event(db, user, client_ip(request), "update", "billing_invoices", str(invoice_id), {"invoice_id": invoice_id, "version": res.get("version")})
+    return res
+
+
+@router.get("/invoices/{invoice_id}/history")
+def billing_invoice_history(invoice_id: int, db: Session = Depends(get_db),
+                            user: dict = Depends(require_permissions("billing.read")),
+                            hospital_id: int = Depends(current_hospital_id)):
+    return bi.get_invoice_history(db, hospital_id, invoice_id)
+
+
+@router.post("/invoices/{invoice_id}/correct")
+def billing_correct_invoice(invoice_id: int, request: Request, payload: InvoiceCorrectRequest, db: Session = Depends(get_db),
+                            user: dict = Depends(require_permissions("billing.supervisor")),
+                            hospital_id: int = Depends(current_hospital_id)):
+    res = bi.correct_invoice_controlled(db, hospital_id, invoice_id, payload.model_dump(exclude_none=True), user)
+    log_audit_event(db, user, client_ip(request), "correct", "billing_invoices", str(invoice_id), res)
+    return res
+
+
+@router.post("/invoices/{invoice_id}/cancel")
+def billing_cancel_invoice(invoice_id: int, request: Request, payload: ReasonRequest, db: Session = Depends(get_db),
+                           user: dict = Depends(require_permissions("billing.supervisor")),
+                           hospital_id: int = Depends(current_hospital_id)):
+    res = bi.cancel_or_reverse_invoice(db, hospital_id, invoice_id, payload.reason, user)
+    log_audit_event(db, user, client_ip(request), "cancel", "billing_invoices", str(invoice_id), {"reason": payload.reason, **res})
+    return res
 
 
 @router.delete("/invoices/{invoice_id}")
 def billing_delete_invoice(invoice_id: int, request: Request, db: Session = Depends(get_db),
-                            user: dict = Depends(require_permissions("billing.write"))):
-    if not lq.delete_invoice(db, invoice_id):
+                            user: dict = Depends(require_permissions("billing.write")),
+                            hospital_id: int = Depends(current_hospital_id)):
+    if not bi.delete_invoice_safe(db, hospital_id, invoice_id):
         raise HTTPException(status_code=404, detail="Invoice not found")
     log_audit_event(db, user, client_ip(request), "delete", "billing_invoices", str(invoice_id), {"invoice_id": invoice_id})
     return {"status": "ok"}
@@ -115,42 +180,49 @@ def billing_razorpay_verify(request: Request, payload: dict = Body(...), db: Ses
 
 @router.post("/invoices/{invoice_id}/payments")
 def billing_record_payment(invoice_id: int, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
-                            user: dict = Depends(require_permissions("billing.write"))):
+                            user: dict = Depends(require_permissions("billing.write")),
+                            hospital_id: int = Depends(current_hospital_id)):
     validate_required_fields(payload, ["amount", "payment_mode"])
-    payment_id = lq.record_invoice_payment(db, invoice_id, {
-        "amount": payload.get("amount", 0), "payment_mode": payload.get("payment_mode", "cash"),
-        "gateway_ref": payload.get("gateway_ref"), "converted_from_mode": payload.get("converted_from_mode"),
-        "converted_to_mode": payload.get("converted_to_mode"),
-    })
-    if payment_id is None:
-        raise HTTPException(status_code=404, detail="Invoice not found")
-    log_audit_event(db, user, client_ip(request), "create", "billing_payments", str(payment_id), {"invoice_id": invoice_id})
-    return {"payment_id": payment_id}
+    idem_key = request.headers.get("X-Idempotency-Key") or payload.get("idempotency_key")
+    res = bi.record_payment_atomic(db, hospital_id, invoice_id, payload, user, idempotency_key=idem_key)
+    log_audit_event(db, user, client_ip(request), "create", "billing_payments", str(res["payment_id"]), {"invoice_id": invoice_id, "amount": res["amount"]})
+    return res
 
 
 @router.post("/direct-payment")
 def billing_direct_payment(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
-                            user: dict = Depends(require_permissions("billing.write"))):
+                            user: dict = Depends(require_permissions("billing.write")),
+                            hospital_id: int = Depends(current_hospital_id)):
     validate_required_fields(payload, ["patient_id", "amount", "payment_mode"])
-    amount = float(payload.get("amount") or 0)
-    if amount <= 0:
-        raise HTTPException(status_code=400, detail="Amount must be greater than zero.")
     payment_for = str(payload.get("payment_for") or payload.get("module") or "OP").strip()
     module = normalize_billing_module(payment_for)
     invoice_no = f"PAY-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
-    invoice_id = lq.create_invoice(db, {
-        "invoice_no": invoice_no, "patient_id": payload.get("patient_id"), "module": module,
-        "clinic_name": payload.get("patient_name"), "referral_source": payment_for, "total_amount": amount,
-        "paid_amount": 0, "advance_amount": 0, "refunded_amount": 0, "payment_status": "due", "created_by": user.get("username"),
-    })
-    payment_id = lq.record_invoice_payment(db, invoice_id, {
-        "amount": amount, "payment_mode": normalize_payment_mode(payload.get("payment_mode")),
-        "gateway_ref": payload.get("gateway_ref"), "converted_from_mode": payload.get("converted_from_mode"),
-        "converted_to_mode": payload.get("converted_to_mode"),
-    })
-    log_audit_event(db, user, client_ip(request), "create", "billing_direct_payment", str(payment_id),
-                     {"invoice_id": invoice_id, "patient_id": payload.get("patient_id"), "payment_for": payment_for})
-    return {"invoice_id": invoice_id, "invoice_no": invoice_no, "payment_id": payment_id, "module": module}
+    idem_key = request.headers.get("X-Idempotency-Key") or payload.get("idempotency_key")
+    res = bi.create_invoice_and_payment_atomic(
+        db,
+        hospital_id,
+        {
+            "invoice_no": invoice_no,
+            "patient_id": payload.get("patient_id"),
+            "module": module,
+            "clinic_name": payload.get("patient_name"),
+            "referral_source": payment_for,
+            "total_amount": payload.get("amount"),
+            "subtotal": payload.get("amount"),
+        },
+        {
+            "amount": payload.get("amount"),
+            "payment_mode": normalize_payment_mode(payload.get("payment_mode")),
+            "gateway_ref": payload.get("gateway_ref"),
+            "converted_from_mode": payload.get("converted_from_mode"),
+            "converted_to_mode": payload.get("converted_to_mode"),
+        },
+        user,
+        idempotency_key=idem_key,
+    )
+    log_audit_event(db, user, client_ip(request), "create", "billing_direct_payment", str(res.get("payment_id")),
+                     {"invoice_id": res.get("invoice_id"), "patient_id": payload.get("patient_id"), "payment_for": payment_for})
+    return {**res, "module": module}
 
 
 @router.get("/revenue-summary")
@@ -402,16 +474,32 @@ def billing_advances_create(request: Request, payload: dict = Body(...), db: Ses
 
 @router.post("/refunds/request")
 def billing_refunds_request(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
-                            user: dict = Depends(require_permissions("billing.write"))):
-    res = bs.request_advance_refund(db, payload, user)
+                            user: dict = Depends(require_permissions("billing.write")),
+                            hospital_id: int = Depends(current_hospital_id)):
+    idem_key = request.headers.get("X-Idempotency-Key") or payload.get("idempotency_key")
+    if payload.get("invoice_id") and not payload.get("advance_id"):
+        res = bi.request_invoice_refund(db, hospital_id, payload, user, idempotency_key=idem_key)
+    else:
+        res = bs.request_advance_refund(db, payload, user)
     log_audit_event(db, user, client_ip(request), "request_refund", "refund_requests", str(res.get("refund_id")), res)
+    return res
+
+
+@router.post("/refunds/invoice-request")
+def billing_invoice_refunds_request(request: Request, payload: InvoiceRefundRequest, db: Session = Depends(get_db),
+                                    user: dict = Depends(require_permissions("billing.write")),
+                                    hospital_id: int = Depends(current_hospital_id)):
+    idem_key = request.headers.get("X-Idempotency-Key") or payload.idempotency_key
+    res = bi.request_invoice_refund(db, hospital_id, payload.model_dump(), user, idempotency_key=idem_key)
+    log_audit_event(db, user, client_ip(request), "request_invoice_refund", "refund_requests", str(res.get("refund_id")), res)
     return res
 
 
 @router.post("/refunds/{refund_id}/approve")
 def billing_refunds_approve(refund_id: int, request: Request, db: Session = Depends(get_db),
-                            user: dict = Depends(require_permissions("billing.supervisor"))):
-    res = bs.approve_refund_request(db, refund_id, user)
+                            user: dict = Depends(require_permissions("billing.supervisor")),
+                            hospital_id: int = Depends(current_hospital_id)):
+    res = bi.approve_refund_with_maker_checker(db, hospital_id, refund_id, user)
     log_audit_event(db, user, client_ip(request), "approve_refund", "refund_requests", str(refund_id), res)
     return res
 
@@ -427,11 +515,108 @@ def billing_refunds_reject(refund_id: int, request: Request, payload: dict = Bod
 
 @router.post("/refunds/{refund_id}/pay")
 def billing_refunds_pay(refund_id: int, request: Request, payload: dict = Body(default={}), db: Session = Depends(get_db),
-                        user: dict = Depends(require_permissions("billing.write"))):
+                        user: dict = Depends(require_permissions("billing.write")),
+                        hospital_id: int = Depends(current_hospital_id)):
     payment_ref = str(payload.get("payment_ref") or payload.get("reference") or "")
-    res = bs.pay_approved_refund(db, refund_id, payment_ref, user)
+    with legacy_sql.get_connection(db) as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT refund_type FROM refund_requests WHERE id = ? AND hospital_id = ?", (refund_id, hospital_id))
+        row = cur.fetchone()
+    if row and row["refund_type"] == "invoice_payment":
+        res = bi.pay_invoice_refund(db, hospital_id, refund_id, payment_ref, user)
+    else:
+        res = bs.pay_approved_refund(db, refund_id, payment_ref, user)
     log_audit_event(db, user, client_ip(request), "pay_refund", "refund_requests", str(refund_id), res)
     return res
+
+
+@router.post("/refunds/{refund_id}/reverse")
+def billing_refunds_reverse(refund_id: int, request: Request, payload: ReasonRequest, db: Session = Depends(get_db),
+                            user: dict = Depends(require_permissions("billing.supervisor")),
+                            hospital_id: int = Depends(current_hospital_id)):
+    res = bi.reverse_paid_refund(db, hospital_id, refund_id, payload.reason, user)
+    log_audit_event(db, user, client_ip(request), "reverse_refund", "refund_requests", str(refund_id), res)
+    return res
+
+
+@router.get("/credit-notes")
+def billing_credit_notes_list(invoice_id: int | None = None, status: str | None = None,
+                              db: Session = Depends(get_db), user: dict = Depends(require_permissions("billing.read")),
+                              hospital_id: int = Depends(current_hospital_id)):
+    return {"credit_notes": bi.list_credit_notes(db, hospital_id, invoice_id=invoice_id, status=status)}
+
+
+@router.post("/credit-notes")
+def billing_credit_notes_create(request: Request, payload: CreditNoteCreateRequest, db: Session = Depends(get_db),
+                                user: dict = Depends(require_permissions("billing.write")),
+                                hospital_id: int = Depends(current_hospital_id)):
+    idem_key = request.headers.get("X-Idempotency-Key") or payload.idempotency_key
+    res = bi.create_credit_note(db, hospital_id, payload.model_dump(), user, idempotency_key=idem_key)
+    log_audit_event(db, user, client_ip(request), "create", "credit_notes", str(res.get("id")), {"credit_note_no": res.get("credit_note_no")})
+    return {"credit_note": res}
+
+
+@router.get("/credit-notes/{credit_note_id}")
+def billing_credit_notes_get(credit_note_id: int, db: Session = Depends(get_db),
+                             user: dict = Depends(require_permissions("billing.read")),
+                             hospital_id: int = Depends(current_hospital_id)):
+    return {"credit_note": bi.get_credit_note(db, hospital_id, credit_note_id)}
+
+
+@router.post("/credit-notes/{credit_note_id}/submit")
+def billing_credit_notes_submit(credit_note_id: int, request: Request, db: Session = Depends(get_db),
+                                user: dict = Depends(require_permissions("billing.write")),
+                                hospital_id: int = Depends(current_hospital_id)):
+    res = bi.transition_credit_note(db, hospital_id, credit_note_id, "submit", None, user)
+    log_audit_event(db, user, client_ip(request), "submit", "credit_notes", str(credit_note_id), {"status": res["status"]})
+    return {"credit_note": res}
+
+
+@router.post("/credit-notes/{credit_note_id}/approve")
+def billing_credit_notes_approve(credit_note_id: int, request: Request, db: Session = Depends(get_db),
+                                 user: dict = Depends(require_permissions("billing.supervisor")),
+                                 hospital_id: int = Depends(current_hospital_id)):
+    res = bi.transition_credit_note(db, hospital_id, credit_note_id, "approve", None, user)
+    log_audit_event(db, user, client_ip(request), "approve", "credit_notes", str(credit_note_id), {"status": res["status"]})
+    return {"credit_note": res}
+
+
+@router.post("/credit-notes/{credit_note_id}/issue")
+def billing_credit_notes_issue(credit_note_id: int, request: Request, db: Session = Depends(get_db),
+                               user: dict = Depends(require_permissions("billing.supervisor")),
+                               hospital_id: int = Depends(current_hospital_id)):
+    res = bi.transition_credit_note(db, hospital_id, credit_note_id, "issue", None, user)
+    log_audit_event(db, user, client_ip(request), "issue", "credit_notes", str(credit_note_id), {"status": res["status"]})
+    return {"credit_note": res}
+
+
+@router.post("/credit-notes/{credit_note_id}/cancel")
+def billing_credit_notes_cancel(credit_note_id: int, request: Request, payload: ReasonRequest, db: Session = Depends(get_db),
+                                user: dict = Depends(require_permissions("billing.supervisor")),
+                                hospital_id: int = Depends(current_hospital_id)):
+    res = bi.transition_credit_note(db, hospital_id, credit_note_id, "cancel", payload.reason, user)
+    log_audit_event(db, user, client_ip(request), "cancel", "credit_notes", str(credit_note_id), {"status": res["status"], "reason": payload.reason})
+    return {"credit_note": res}
+
+
+@router.get("/ledger")
+def billing_ledger_list(invoice_id: int | None = None, entry_type: str | None = None,
+                        date_from: str | None = None, date_to: str | None = None, limit: int = 200,
+                        db: Session = Depends(get_db), user: dict = Depends(require_permissions("billing.read")),
+                        hospital_id: int = Depends(current_hospital_id)):
+    return bi.list_ledger_entries(db, hospital_id, invoice_id=invoice_id, entry_type=entry_type, date_from=date_from, date_to=date_to, limit=min(limit, 500))
+
+
+@router.put("/ledger/{entry_id}")
+@router.delete("/ledger/{entry_id}")
+def billing_ledger_immutable(entry_id: int, user: dict = Depends(require_permissions("billing.write"))):
+    bi.prevent_ledger_mutation()
+
+
+@router.get("/reconciliation")
+def billing_reconciliation(db: Session = Depends(get_db), user: dict = Depends(require_permissions("billing.read")),
+                           hospital_id: int = Depends(current_hospital_id)):
+    return bi.get_reconciliation_report(db, hospital_id)
 
 
 @router.get("/doctor-payouts/summary")

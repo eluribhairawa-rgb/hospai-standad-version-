@@ -55,7 +55,7 @@ class RevenueService:
             
             # invoice payments amount
             cursor.execute(f"SELECT COALESCE(SUM(amount), 0) FROM invoice_payments WHERE {date_col_ip} = DATE(?)", (target_date,))
-            ip_paid = cursor.fetchone()[0] or 0.0
+            ip_paid = Decimal(str(cursor.fetchone()[0] or 0))
             
             # initial invoice payments that were paid on invoice creation but do not have entries in invoice_payments
             cursor.execute(
@@ -77,15 +77,15 @@ class RevenueService:
                 """,
                 (target_date,)
             )
-            i_initial_paid = cursor.fetchone()[0] or 0.0
+            i_initial_paid = Decimal(str(cursor.fetchone()[0] or 0))
             
             # diagnostics paid_amount
             cursor.execute(f"SELECT COALESCE(SUM(paid_amount), 0) FROM diagnostics WHERE {date_col_d} = DATE(?) AND (invoice_no IS NULL OR TRIM(invoice_no) = '')", (target_date,))
-            d_paid = cursor.fetchone()[0] or 0.0
+            d_paid = Decimal(str(cursor.fetchone()[0] or 0))
             
             # pharmacy sales amount
             cursor.execute(f"SELECT COALESCE(SUM(amount), 0) FROM pharmacy_sales WHERE {date_col_ps} = DATE(?) AND invoice_id IS NULL", (target_date,))
-            ps_paid = cursor.fetchone()[0] or 0.0
+            ps_paid = Decimal(str(cursor.fetchone()[0] or 0))
             
             return float(ip_paid + i_initial_paid + d_paid + ps_paid)
 
@@ -105,7 +105,7 @@ class RevenueService:
                 """,
                 (target_date,)
             )
-            paid_ip = cursor.fetchone()[0] or 0.0
+            paid_ip = Decimal(str(cursor.fetchone()[0] or 0))
 
             cursor.execute(
                 f"""
@@ -126,13 +126,13 @@ class RevenueService:
                 """,
                 (target_date,)
             )
-            paid_i = cursor.fetchone()[0] or 0.0
+            paid_i = Decimal(str(cursor.fetchone()[0] or 0))
 
             cursor.execute(
                 f"SELECT COALESCE(SUM(paid_amount), 0) FROM diagnostics WHERE {date_col_d} = DATE(?) AND (invoice_no IS NULL OR TRIM(invoice_no) = '')",
                 (target_date,)
             )
-            paid_d = cursor.fetchone()[0] or 0.0
+            paid_d = Decimal(str(cursor.fetchone()[0] or 0))
 
             return float(paid_ip + paid_i + paid_d)
 
@@ -150,13 +150,13 @@ class RevenueService:
                 """,
                 (target_date,)
             )
-            inv_earned = cursor.fetchone()[0] or 0.0
+            inv_earned = Decimal(str(cursor.fetchone()[0] or 0))
 
             cursor.execute(
                 f"SELECT COALESCE(SUM(amount), 0) FROM diagnostics WHERE {date_col_d} = DATE(?) AND (invoice_no IS NULL OR TRIM(invoice_no) = '')",
                 (target_date,)
             )
-            d_earned = cursor.fetchone()[0] or 0.0
+            d_earned = Decimal(str(cursor.fetchone()[0] or 0))
 
             return float(inv_earned + d_earned)
 
@@ -177,11 +177,11 @@ class RevenueService:
             
             # today's unpaid invoices
             cursor.execute(f"SELECT COALESCE(SUM(due_amount), 0) FROM invoices WHERE {date_col_i} = DATE(?) AND due_amount > 0", (target_date,))
-            i_due = cursor.fetchone()[0] or 0.0
+            i_due = Decimal(str(cursor.fetchone()[0] or 0))
             
             # today's unpaid diagnostics
             cursor.execute(f"SELECT COALESCE(SUM(due_amount), 0) FROM diagnostics WHERE {date_col_d} = DATE(?) AND due_amount > 0 AND (invoice_no IS NULL OR TRIM(invoice_no) = '')", (target_date,))
-            d_due = cursor.fetchone()[0] or 0.0
+            d_due = Decimal(str(cursor.fetchone()[0] or 0))
             
             return float(i_due + d_due)
 
@@ -4614,21 +4614,22 @@ def list_patient_movements(db, patient_id):
 
 
 def create_invoice(db, data):
+    from decimal import Decimal
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        paid_amount = float(data.get("paid_amount", 0) or 0)
-        advance_amount = float(data.get("advance_amount", 0) or 0)
-        refunded_amount = float(data.get("refunded_amount", 0) or 0)
-        collected_amount = max(paid_amount + advance_amount - refunded_amount, 0.0)
-        total_amount = float(data["total_amount"])
-        due_amount = max(total_amount - collected_amount, 0.0)
+        paid_amount = Decimal(str(data.get("paid_amount", 0) or 0))
+        advance_amount = Decimal(str(data.get("advance_amount", 0) or 0))
+        refunded_amount = Decimal(str(data.get("refunded_amount", 0) or 0))
+        collected_amount = max(paid_amount + advance_amount - refunded_amount, Decimal("0"))
+        total_amount = Decimal(str(data["total_amount"]))
+        due_amount = max(total_amount - collected_amount, Decimal("0"))
         cursor.execute(
             """
             INSERT INTO invoices (
                 invoice_no, patient_id, module, doctor_name, clinic_name, referral_source,
                 subtotal, tax, discount, total_amount, paid_amount, due_amount, payment_status, created_by,
-                advance_amount, refunded_amount
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                advance_amount, refunded_amount, hospital_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 data["invoice_no"],
@@ -4637,16 +4638,17 @@ def create_invoice(db, data):
                 data.get("doctor_name"),
                 data.get("clinic_name"),
                 data.get("referral_source"),
-                data.get("subtotal", 0),
-                data.get("tax", 0),
-                data.get("discount", 0),
-                total_amount,
-                paid_amount,
-                data.get("due_amount", due_amount),
+                format(Decimal(str(data.get("subtotal", 0) or 0)), "f"),
+                format(Decimal(str(data.get("tax", 0) or 0)), "f"),
+                format(Decimal(str(data.get("discount", 0) or 0)), "f"),
+                format(total_amount, "f"),
+                format(paid_amount, "f"),
+                format(Decimal(str(data.get("due_amount", due_amount))), "f"),
                 data.get("payment_status", "due"),
                 data.get("created_by"),
-                advance_amount,
-                refunded_amount,
+                format(advance_amount, "f"),
+                format(refunded_amount, "f"),
+                int(data.get("hospital_id") or 1),
             ),
         )
         invoice_id = cursor.lastrowid
@@ -7569,79 +7571,57 @@ def create_pharmacy_return(db, data, username):
                 conn.commit()
                 return None
 
-        # Find (or, if the original batch was fully consumed since, create) a
-        # batch row for this medicine/source/batch to hold the quarantine.
+        # Find the exact batch that was dispensed for this sale so the return
+        # lands back in the same batch and stock location. Fall back to matching
+        # medicine_name + stock_source only if no dispense movement was recorded.
         cursor.execute(
-            "SELECT id FROM pharmacy_inventory WHERE medicine_name = ? AND stock_source = ? ORDER BY id ASC LIMIT 1",
-            (sale["medicine_name"], sale["stock_source"]),
+            """
+            SELECT sm.pharmacy_inventory_id
+            FROM stock_movements sm
+            JOIN pharmacy_inventory pi ON pi.id = sm.pharmacy_inventory_id
+            WHERE sm.ref_table = 'pharmacy_sales'
+              AND sm.ref_id = ?
+              AND sm.movement_type = 'dispense'
+            ORDER BY sm.id ASC
+            LIMIT 1
+            """,
+            (original_sale_id,),
         )
-        batch = cursor.fetchone()
-        if not batch:
+        dispensed_batch = cursor.fetchone()
+        if dispensed_batch:
+            batch_id = dispensed_batch["pharmacy_inventory_id"]
+        else:
             cursor.execute(
-                """
-                INSERT INTO pharmacy_inventory (medicine_name, qty_available, qty_damaged, quantity, reorder_level, unit_price, stock_condition, stock_source)
-                VALUES (?, 0, 0, 0, 10, 0, 'proper', ?)
-                """,
+                "SELECT id FROM pharmacy_inventory WHERE medicine_name = ? AND stock_source = ? ORDER BY id ASC LIMIT 1",
                 (sale["medicine_name"], sale["stock_source"]),
             )
-            batch_id = cursor.lastrowid
-        else:
-            batch_id = batch["id"]
+            batch = cursor.fetchone()
+            if not batch:
+                cursor.execute(
+                    """
+                    INSERT INTO pharmacy_inventory (medicine_name, qty_available, qty_damaged, quantity, reorder_level, unit_price, stock_condition, stock_source)
+                    VALUES (?, 0, 0, 0, 10, 0, 'proper', ?)
+                    """,
+                    (sale["medicine_name"], sale["stock_source"]),
+                )
+                batch_id = cursor.lastrowid
+            else:
+                batch_id = batch["id"]
 
         cursor.execute(
-            "UPDATE pharmacy_inventory SET qty_quarantine = qty_quarantine + ? WHERE id = ?",
+            "UPDATE pharmacy_inventory SET qty_quarantine = COALESCE(qty_quarantine, 0) + ? WHERE id = ?",
             (quantity, batch_id),
         )
         record_stock_movement(cursor, batch_id, sale["stock_source"], "return_in", quantity, ref_table="pharmacy_sales", ref_id=original_sale_id, actor=username)
         cursor.execute(
             """
             INSERT INTO pharmacy_returns (
-                original_sale_id, pharmacy_inventory_id, quantity, stock_source, reason, status, created_by, idempotency_key
-            ) VALUES (?, ?, ?, ?, ?, 'quarantined', ?, ?)
+                original_sale_id, pharmacy_inventory_id, quantity, stock_source, reason, status, created_by, idempotency_key, refund_amount
+            ) VALUES (?, ?, ?, ?, ?, 'quarantined', ?, ?, 0)
             """,
             (original_sale_id, batch_id, quantity, sale["stock_source"], reason, username, idempotency_key),
         )
         return_id = cursor.lastrowid
-
-        # Calculate refund amount based on returned units
-        refund_unit_price = float(sale["unit_price"] or 0)
-        if refund_unit_price <= 0 and int(sale["quantity"] or 0) > 0:
-            refund_unit_price = float(sale["amount"] or 0) / float(sale["quantity"])
-        refund_amount = round(refund_unit_price * quantity, 2)
-
-        # Reflect refund on the linked invoice and payments
-        if sale.get("invoice_id") and refund_amount > 0:
-            inv_id = sale["invoice_id"]
-            cursor.execute("SELECT * FROM invoices WHERE id = ?", (inv_id,))
-            inv = cursor.fetchone()
-            if inv:
-                current_refunded = float(inv["refunded_amount"] or 0)
-                current_paid = float(inv["paid_amount"] or 0)
-                total_amt = float(inv["total_amount"] or 0)
-                new_refunded = current_refunded + refund_amount
-                new_paid = max(0.0, current_paid - refund_amount)
-                new_status = "refunded" if (new_paid == 0 or new_refunded >= total_amt) else inv["payment_status"]
-
-                cursor.execute(
-                    """
-                    UPDATE invoices
-                    SET refunded_amount = ?, paid_amount = ?, payment_status = ?
-                    WHERE id = ?
-                    """,
-                    (new_refunded, new_paid, new_status, inv_id),
-                )
-
-                pay_mode = str(sale.get("payment_mode") or "cash").lower()
-                valid_modes = ('cash', 'card', 'upi', 'bank', 'razorpay', 'bank_transfer', 'net_banking', 'mixed_payment', 'cheque')
-                if pay_mode not in valid_modes:
-                    pay_mode = 'cash'
-                cursor.execute(
-                    """
-                    INSERT INTO invoice_payments (invoice_id, amount, payment_mode, gateway_ref)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    (inv_id, -refund_amount, pay_mode, f"REFUND: Return #{return_id}"),
-                )
 
         conn.commit()
         return return_id
@@ -7649,54 +7629,118 @@ def create_pharmacy_return(db, data, username):
 
 
 def release_pharmacy_return(db, return_id, username):
-    """Authorized decision that quarantined returned stock is fit to resell
-    -- moves quarantine to available, same batch/source only."""
+    """Pharmacist approval: moves quarantined stock back to available stock on the
+    original batch and issues the refund + negative payment entry atomically."""
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM pharmacy_returns WHERE id = ?", (return_id,))
+        cursor.execute("SELECT * FROM pharmacy_returns WHERE id = ? FOR UPDATE", (return_id,))
         ret = cursor.fetchone()
         if not ret:
             raise ValueError("Return not found.")
         if ret["status"] != "quarantined":
             raise ValueError("This return has already been reviewed.")
+
+        qty = int(ret["quantity"] or 0)
         cursor.execute(
-            "UPDATE pharmacy_inventory SET qty_quarantine = qty_quarantine - ?, qty_available = qty_available + ?, quantity = quantity + ? WHERE id = ?",
-            (ret["quantity"], ret["quantity"], ret["quantity"], ret["pharmacy_inventory_id"]),
+            """
+            UPDATE pharmacy_inventory
+            SET qty_quarantine = CASE WHEN COALESCE(qty_quarantine, 0) >= ? THEN COALESCE(qty_quarantine, 0) - ? ELSE 0 END,
+                qty_available = COALESCE(qty_available, 0) + ?,
+                quantity = COALESCE(quantity, 0) + ?
+            WHERE id = ?
+            """,
+            (qty, qty, qty, qty, ret["pharmacy_inventory_id"]),
         )
-        record_stock_movement(cursor, ret["pharmacy_inventory_id"], ret["stock_source"], "return_release", ret["quantity"], ref_table="pharmacy_returns", ref_id=return_id, actor=username)
+        record_stock_movement(cursor, ret["pharmacy_inventory_id"], ret["stock_source"], "return_release", qty, ref_table="pharmacy_returns", ref_id=return_id, actor=username)
+
+        cursor.execute("SELECT * FROM pharmacy_sales WHERE id = ?", (ret["original_sale_id"],))
+        sale = cursor.fetchone()
+        refund_amount = 0.0
+        if sale:
+            refund_unit_price = float(sale["unit_price"] or 0)
+            if refund_unit_price <= 0 and int(sale["quantity"] or 0) > 0:
+                refund_unit_price = float(sale["amount"] or 0) / float(sale["quantity"])
+            refund_amount = round(refund_unit_price * qty, 2)
+
+            if sale.get("invoice_id") and refund_amount > 0:
+                inv_id = sale["invoice_id"]
+                gateway_ref = f"REFUND: Return #{return_id}"
+                cursor.execute(
+                    "SELECT 1 FROM invoice_payments WHERE invoice_id = ? AND gateway_ref = ? LIMIT 1",
+                    (inv_id, gateway_ref),
+                )
+                already_refunded = cursor.fetchone()
+                if not already_refunded:
+                    cursor.execute("SELECT * FROM invoices WHERE id = ? FOR UPDATE", (inv_id,))
+                    inv = cursor.fetchone()
+                    if inv:
+                        current_refunded = float(inv["refunded_amount"] or 0)
+                        current_paid = float(inv["paid_amount"] or 0)
+                        total_amt = float(inv["total_amount"] or 0)
+                        new_refunded = round(current_refunded + refund_amount, 2)
+                        new_paid = round(max(0.0, current_paid - refund_amount), 2)
+                        new_status = "refunded" if (new_paid <= 0 or new_refunded >= total_amt) else inv["payment_status"]
+
+                        cursor.execute(
+                            """
+                            UPDATE invoices
+                            SET refunded_amount = ?, paid_amount = ?, payment_status = ?
+                            WHERE id = ?
+                            """,
+                            (new_refunded, new_paid, new_status, inv_id),
+                        )
+
+                        pay_mode = str(sale.get("payment_mode") or "cash").lower()
+                        valid_modes = ('cash', 'card', 'upi', 'bank', 'razorpay', 'bank_transfer', 'net_banking', 'mixed_payment', 'cheque')
+                        if pay_mode not in valid_modes:
+                            pay_mode = 'cash'
+                        cursor.execute(
+                            """
+                            INSERT INTO invoice_payments (invoice_id, amount, payment_mode, gateway_ref)
+                            VALUES (?, ?, ?, ?)
+                            """,
+                            (inv_id, -refund_amount, pay_mode, gateway_ref),
+                        )
+
         cursor.execute(
-            "UPDATE pharmacy_returns SET status = 'released', reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (username, return_id),
+            "UPDATE pharmacy_returns SET status = 'released', refund_amount = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (refund_amount, username, return_id),
         )
         conn.commit()
-        return True
-
+        return {"return_id": return_id, "refund_amount": refund_amount}
 
 
 def reject_pharmacy_return(db, return_id, username, reason=None):
-    """Not fit to resell -- permanently written off (never silently
-    deleted), same source, via the same audited stock_adjustments trail used
-    for damage/expiry write-offs."""
+    """Pharmacist rejection: removes from quarantine without returning to saleable
+    inventory and records the rejection reason without issuing any refund."""
+    clean_reason = str(reason or "").strip()
+    if not clean_reason:
+        raise ValueError("A rejection reason is required.")
     with get_connection(db) as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM pharmacy_returns WHERE id = ?", (return_id,))
+        cursor.execute("SELECT * FROM pharmacy_returns WHERE id = ? FOR UPDATE", (return_id,))
         ret = cursor.fetchone()
         if not ret:
             raise ValueError("Return not found.")
         if ret["status"] != "quarantined":
             raise ValueError("This return has already been reviewed.")
+        qty = int(ret["quantity"] or 0)
         cursor.execute(
-            "UPDATE pharmacy_inventory SET qty_quarantine = qty_quarantine - ? WHERE id = ?",
-            (ret["quantity"], ret["pharmacy_inventory_id"]),
+            """
+            UPDATE pharmacy_inventory
+            SET qty_quarantine = CASE WHEN COALESCE(qty_quarantine, 0) >= ? THEN COALESCE(qty_quarantine, 0) - ? ELSE 0 END
+            WHERE id = ?
+            """,
+            (qty, qty, ret["pharmacy_inventory_id"]),
         )
-        record_stock_movement(cursor, ret["pharmacy_inventory_id"], ret["stock_source"], "return_reject", -ret["quantity"], ref_table="pharmacy_returns", ref_id=return_id, actor=username)
+        record_stock_movement(cursor, ret["pharmacy_inventory_id"], ret["stock_source"], "return_reject", -qty, ref_table="pharmacy_returns", ref_id=return_id, actor=username)
         cursor.execute(
             "INSERT INTO stock_adjustments (pharmacy_inventory_id, delta_qty, reason, adjusted_by) VALUES (?, 0, ?, ?)",
-            (ret["pharmacy_inventory_id"], reason or "Return rejected -- not fit for resale", username),
+            (ret["pharmacy_inventory_id"], f"Return #{return_id} rejected: {clean_reason}", username),
         )
         cursor.execute(
-            "UPDATE pharmacy_returns SET status = 'rejected', reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (username, return_id),
+            "UPDATE pharmacy_returns SET status = 'rejected', rejection_reason = ?, refund_amount = 0, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (clean_reason, username, return_id),
         )
         conn.commit()
         return True
@@ -7708,7 +7752,11 @@ _RETURN_SELECT = """
            ps.unit_price AS unit_price, ps.payment_mode AS payment_mode, ps.billing_type AS billing_type,
            TRIM(COALESCE(p.name, '') || ' ' || COALESCE(p.last_name, '')) AS patient_name,
            inv.invoice_no AS invoice_no,
-           ROUND(CAST(COALESCE(NULLIF(ps.unit_price, 0), ps.amount / NULLIF(ps.quantity, 0), 0) * r.quantity AS numeric), 2) AS refund_amount
+           CASE WHEN r.status = 'released'
+                THEN COALESCE(NULLIF(r.refund_amount, 0), ROUND(CAST(COALESCE(NULLIF(ps.unit_price, 0), ps.amount / NULLIF(ps.quantity, 0), 0) * r.quantity AS numeric), 2))
+                ELSE 0
+           END AS refund_amount,
+           ROUND(CAST(COALESCE(NULLIF(ps.unit_price, 0), ps.amount / NULLIF(ps.quantity, 0), 0) * r.quantity AS numeric), 2) AS estimated_refund_amount
     FROM pharmacy_returns r
     JOIN pharmacy_inventory pi ON pi.id = r.pharmacy_inventory_id
     JOIN pharmacy_sales ps ON ps.id = r.original_sale_id
@@ -8024,30 +8072,26 @@ def get_pharmacy_summary(db):
         emergency_sales_today = float(em_row["val"] or 0)
         emergency_count = int(em_row["cnt"] or 0)
 
-        # Net every revenue figure above against returns -- a return refunds
-        # the invoice the moment it's created (see create_pharmacy_return),
-        # regardless of whether it's later released or rejected, so it is
-        # real money out and must reduce revenue here too, not just the
-        # discharge-billing net calc. Scoped by the RETURN's own date (cash
-        # basis), not the original sale's date, and split into the same
-        # buckets the gross figures above use.
+        # Net every revenue figure above against approved ('released') returns --
+        # refunds are only issued on pharmacist approval, never while quarantined
+        # or when rejected. Scoped by reviewed_at (when the refund was issued).
         def _returns_refunded(extra_where=""):
             cursor.execute(f"""
-                SELECT COALESCE(SUM(pr.quantity * ps.unit_price), 0) AS val
+                SELECT COALESCE(SUM(COALESCE(NULLIF(pr.refund_amount, 0), pr.quantity * ps.unit_price)), 0) AS val
                 FROM pharmacy_returns pr JOIN pharmacy_sales ps ON ps.id = pr.original_sale_id
-                WHERE 1=1 {extra_where}
+                WHERE pr.status = 'released' {extra_where}
             """)
             return float(cursor.fetchone()["val"] or 0)
 
-        sales_today = max(0.0, sales_today - _returns_refunded("AND DATE(pr.created_at) = CURRENT_DATE"))
-        sales_yesterday = max(0.0, sales_yesterday - _returns_refunded("AND DATE(pr.created_at) = CURRENT_DATE - INTERVAL '1 day'"))
+        sales_today = max(0.0, sales_today - _returns_refunded("AND DATE(COALESCE(pr.reviewed_at, pr.created_at)) = CURRENT_DATE"))
+        sales_yesterday = max(0.0, sales_yesterday - _returns_refunded("AND DATE(COALESCE(pr.reviewed_at, pr.created_at)) = CURRENT_DATE - INTERVAL '1 day'"))
         sales_total = max(0.0, sales_total - _returns_refunded())
         opd_sales_today = max(0.0, opd_sales_today - _returns_refunded(
-            "AND DATE(pr.created_at) = CURRENT_DATE AND (ps.billing_type IN ('OPD_IMMEDIATE', 'CASH_OPD') OR ps.billing_type IS NULL)"))
+            "AND DATE(COALESCE(pr.reviewed_at, pr.created_at)) = CURRENT_DATE AND (ps.billing_type IN ('OPD_IMMEDIATE', 'CASH_OPD') OR ps.billing_type IS NULL)"))
         ipd_consumption_today = max(0.0, ipd_consumption_today - _returns_refunded(
-            "AND DATE(pr.created_at) = CURRENT_DATE AND ps.billing_type = 'IPD_RUNNING'"))
+            "AND DATE(COALESCE(pr.reviewed_at, pr.created_at)) = CURRENT_DATE AND ps.billing_type = 'IPD_RUNNING'"))
         emergency_sales_today = max(0.0, emergency_sales_today - _returns_refunded(
-            "AND DATE(pr.created_at) = CURRENT_DATE AND (ps.billing_type IN ('EMERGENCY', 'EMERGENCY_IMMEDIATE', 'EMERGENCY_ACCOUNT') OR UPPER(COALESCE(ps.payment_mode, '')) = 'EMERGENCY')"))
+            "AND DATE(COALESCE(pr.reviewed_at, pr.created_at)) = CURRENT_DATE AND (ps.billing_type IN ('EMERGENCY', 'EMERGENCY_IMMEDIATE', 'EMERGENCY_ACCOUNT') OR UPPER(COALESCE(ps.payment_mode, '')) = 'EMERGENCY')"))
 
         # Cash Stock Value & item count
         cursor.execute("SELECT COALESCE(SUM(qty_available * unit_price), 0) AS val, COALESCE(SUM(qty_available), 0) AS items FROM pharmacy_inventory WHERE stock_source = 'CASH'")
@@ -8291,21 +8335,25 @@ def get_pharmacy_summary(db):
                 "status": "Completed",
             })
 
-    # Patient medicine returns: refunds issued, units awaiting restock review, latest returns.
+    # Patient medicine returns: refunds issued (released only), units awaiting restock review, latest returns.
     all_returns = [dict(r) for r in list_pharmacy_returns(db)]
     today_str = str(current_ist_datetime().date())
-    today_returns = [r for r in all_returns if str(r.get("created_at") or "")[:10] == today_str and r.get("status") != "rejected"]
+    today_released = [
+        r for r in all_returns
+        if r.get("status") == "released" and str(r.get("reviewed_at") or r.get("created_at") or "")[:10] == today_str
+    ]
     returns_summary = {
-        "today_count": len(today_returns),
-        "today_units": sum(int(r["quantity"] or 0) for r in today_returns),
-        "today_refund": round(sum(float(r.get("refund_amount") or 0) for r in today_returns), 2),
+        "today_count": len(today_released),
+        "today_units": sum(int(r["quantity"] or 0) for r in today_released),
+        "today_refund": round(sum(float(r.get("refund_amount") or 0) for r in today_released), 2),
         "pending_review_units": sum(int(r["quantity"] or 0) for r in all_returns if r.get("status") == "quarantined"),
         "pending_review_count": sum(1 for r in all_returns if r.get("status") == "quarantined"),
         "recent": [
             {
                 "id": r["id"], "credit_note_no": f"CN-{int(r['id']):05d}", "patient_name": r.get("patient_name") or r.get("patient_id") or "Walk-in",
                 "uhid": r.get("patient_id") or "-", "medicine_name": r["medicine_name"], "quantity": int(r["quantity"] or 0),
-                "refund_amount": float(r.get("refund_amount") or 0), "reason": r.get("reason"), "status": r.get("status"),
+                "refund_amount": float(r.get("refund_amount") or 0), "reason": r.get("reason"),
+                "rejection_reason": r.get("rejection_reason"), "status": r.get("status"),
                 "date_time": str(r.get("created_at") or "")[:16],
             }
             for r in all_returns[:10]
@@ -10944,7 +10992,7 @@ def get_hospital_dashboard_summary(db, selected_date=None):
             diag_income_params
         )
         inv_diag_income_row = cursor.fetchone()
-        inv_diag_income = inv_diag_income_row["diagnostics_income"] if inv_diag_income_row else 0
+        inv_diag_income = Decimal(str(inv_diag_income_row["diagnostics_income"] if inv_diag_income_row else 0))
 
         cursor.execute(
             f"""
@@ -10955,8 +11003,8 @@ def get_hospital_dashboard_summary(db, selected_date=None):
             diag_income_params
         )
         legacy_diagnostics_row = cursor.fetchone()
-        legacy_diag_income = legacy_diagnostics_row["diagnostics_income"] if legacy_diagnostics_row else 0
-        diagnostics_income = inv_diag_income + legacy_diag_income
+        legacy_diag_income = Decimal(str(legacy_diagnostics_row["diagnostics_income"] if legacy_diagnostics_row else 0))
+        diagnostics_income = float(inv_diag_income + legacy_diag_income)
 
         cursor.execute(
             f"""

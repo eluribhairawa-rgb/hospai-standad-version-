@@ -14,12 +14,12 @@ type Props = {
   onNavigate?: (pageId: string) => void;
 };
 
-type Tab = "daily" | "monthly" | "department" | "history";
+type Tab = "daily" | "monthly" | "department" | "history" | "ledger";
 
-const fmt = (n: number) =>
+const fmt = (n: number | string) =>
   Number(n || 0).toLocaleString("en-IN", {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 10,
   });
 
 const currentMonth = () => new Date().toISOString().slice(0, 7);
@@ -27,8 +27,6 @@ const currentDate = () => new Date().toISOString().slice(0, 10);
 
 export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
   const [targetDate, setTargetDate] = useState(currentDate);
-  const [selectedCashier, setSelectedCashier] = useState("All cashiers");
-  const [selectedCounter, setSelectedCounter] = useState("Counter 1 - Main OPD");
   const [activeTab, setActiveTab] = useState<Tab>("daily");
 
   // Daily Data
@@ -66,6 +64,11 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
   // Day Close History
   const [historyData, setHistoryData] = useState<any[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+
+  // Ledger & Reconciliation
+  const [ledgerData, setLedgerData] = useState<any>(null);
+  const [reconData, setReconData] = useState<any>(null);
+  const [loadingLedger, setLoadingLedger] = useState(false);
 
   const loadDailyData = async () => {
     setLoading(true);
@@ -128,6 +131,22 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
     }
   };
 
+  const loadLedgerAndRecon = async () => {
+    setLoadingLedger(true);
+    try {
+      const [ldg, rec] = await Promise.all([
+        apiFetch<any>("/api/billing/ledger?limit=200"),
+        apiFetch<any>("/api/billing/reconciliation"),
+      ]);
+      setLedgerData(ldg);
+      setReconData(rec);
+    } catch (err: any) {
+      reportError(setNotice, err, "Failed to load ledger & reconciliation");
+    } finally {
+      setLoadingLedger(false);
+    }
+  };
+
   useEffect(() => {
     loadDailyData();
   }, [targetDate]);
@@ -136,6 +155,7 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
     if (activeTab === "department") loadDeptData();
     if (activeTab === "monthly") loadMonthlyData();
     if (activeTab === "history") loadHistoryData();
+    if (activeTab === "ledger") loadLedgerAndRecon();
   }, [activeTab]);
 
   const handleCloseShift = async () => {
@@ -178,7 +198,6 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
         title: "Daily Collection & Day Close Report",
         subtitleLines: [
           `HospAI · Date: ${targetDate}`,
-          `Cashier: ${selectedCashier} · Counter: ${selectedCounter}`,
         ],
         meta: [
           { label: "Gross Receipts", value: `₹${fmt(reportData.kpis?.receipts ?? 0)}` },
@@ -487,6 +506,13 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
           onClick={() => setActiveTab("history")}
         >
           Day close history
+        </button>
+        <button
+          type="button"
+          className={`billing-tab-btn ${activeTab === "ledger" ? "active" : ""}`}
+          onClick={() => setActiveTab("ledger")}
+        >
+          Ledger &amp; Reconciliation
         </button>
       </div>
 
@@ -828,24 +854,6 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
                   <div className="billing-card-body">
                     {sess ? (
                       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                        {/* Cashier Info Card */}
-                        <div style={{ background: "#f8fafc", borderRadius: "8px", padding: "10px 12px", border: "1px solid #e2e8f0", fontSize: "0.85rem" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
-                            <span style={{ color: "#64748b" }}>Cashier:</span>
-                            <span style={{ fontWeight: 600, color: "#0f172a" }}>{selectedCashier}</span>
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
-                            <span style={{ color: "#64748b" }}>Counter:</span>
-                            <span style={{ fontWeight: 600, color: "#0f172a" }}>{selectedCounter}</span>
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span style={{ color: "#64748b" }}>Shift Opened:</span>
-                            <span style={{ fontWeight: 600, color: "#0f172a" }}>
-                              {sess.opened_at ? new Date(sess.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "08:30 AM"}
-                            </span>
-                          </div>
-                        </div>
-
                         {/* Drawer Cash Breakdown Box */}
                         <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px", padding: "12px", background: "#ffffff" }}>
                           <div style={{ fontSize: "0.75rem", textTransform: "uppercase", fontWeight: 700, color: "#64748b", marginBottom: "8px" }}>
@@ -1377,6 +1385,98 @@ export default function ReportsDayClosePage({ setNotice, onNavigate }: Props) {
             </div>
           </div>
         </Modal>
+      )}
+
+      {/* TAB 5: LEDGER & RECONCILIATION */}
+      {activeTab === "ledger" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          {loadingLedger && <div style={{ padding: "1.5rem", color: "#64748b" }}>Loading ledger &amp; reconciliation...</div>}
+          {reconData && (
+            <div className="billing-card">
+              <div className="billing-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <h3 className="billing-card-title">Automatic Financial Reconciliation</h3>
+                <span
+                  style={{
+                    padding: "4px 10px",
+                    borderRadius: "999px",
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    background: reconData.is_reconciled ? "#dcfce7" : "#fee2e2",
+                    color: reconData.is_reconciled ? "#166534" : "#991b1b",
+                  }}
+                >
+                  {reconData.is_reconciled ? "Reconciled (Balanced)" : `${reconData.discrepancy_count} Discrepancy(ies)`}
+                </span>
+              </div>
+              <div className="billing-card-body">
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: reconData.discrepancies?.length ? "12px" : 0 }}>
+                  <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>Invoices Checked</div>
+                    <div style={{ fontSize: "18px", fontWeight: 700, color: "#0f172a" }}>{reconData.invoices_checked}</div>
+                  </div>
+                  <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>Ledger Debits</div>
+                    <div style={{ fontSize: "18px", fontWeight: 700, color: "#0f172a" }}>₹{reconData.ledger_total_debits}</div>
+                  </div>
+                  <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>Ledger Credits</div>
+                    <div style={{ fontSize: "18px", fontWeight: 700, color: "#0f172a" }}>₹{reconData.ledger_total_credits}</div>
+                  </div>
+                </div>
+                {reconData.discrepancies?.length > 0 && (
+                  <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", padding: "10px 12px", fontSize: "12.5px", color: "#991b1b" }}>
+                    <strong>Discrepancies Detected:</strong>
+                    <ul style={{ margin: "6px 0 0 18px", padding: 0 }}>
+                      {reconData.discrepancies.map((d: any, i: number) => (
+                        <li key={i}>{d.type} {d.invoice_no ? `(${d.invoice_no})` : ""}: diff ₹{d.difference}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          {ledgerData && (
+            <div className="billing-card">
+              <div className="billing-card-header">
+                <h3 className="billing-card-title">Unified Financial Ledger ({ledgerData.entries?.length || 0} entries)</h3>
+              </div>
+              <div className="billing-card-body" style={{ overflowX: "auto" }}>
+                <table className="billing-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "12.5px" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
+                      <th style={{ padding: "8px" }}>Entry No</th>
+                      <th style={{ padding: "8px" }}>Type</th>
+                      <th style={{ padding: "8px" }}>Account</th>
+                      <th style={{ padding: "8px", textAlign: "right" }}>Debit (₹)</th>
+                      <th style={{ padding: "8px", textAlign: "right" }}>Credit (₹)</th>
+                      <th style={{ padding: "8px" }}>Ref</th>
+                      <th style={{ padding: "8px" }}>By</th>
+                      <th style={{ padding: "8px" }}>Time</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(ledgerData.entries || []).map((e: any) => (
+                      <tr key={e.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                        <td style={{ padding: "8px", fontFamily: "monospace", fontWeight: 600 }}>{e.entry_no}</td>
+                        <td style={{ padding: "8px" }}>{e.entry_type}</td>
+                        <td style={{ padding: "8px" }}>{e.account_code}</td>
+                        <td style={{ padding: "8px", textAlign: "right" }}>{Number(e.debit_amount) > 0 ? e.debit_amount : "-"}</td>
+                        <td style={{ padding: "8px", textAlign: "right" }}>{Number(e.credit_amount) > 0 ? e.credit_amount : "-"}</td>
+                        <td style={{ padding: "8px", color: "#64748b" }}>{e.transaction_ref || `${e.reference_type}#${e.reference_id}`}</td>
+                        <td style={{ padding: "8px" }}>{e.created_by}</td>
+                        <td style={{ padding: "8px", color: "#64748b" }}>{String(e.created_at || "").slice(0, 16).replace("T", " ")}</td>
+                      </tr>
+                    ))}
+                    {(ledgerData.entries || []).length === 0 && (
+                      <tr><td colSpan={8} style={{ padding: "18px", textAlign: "center", color: "#94a3b8" }}>No ledger entries recorded yet.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {/* MODAL: CONFIRM CLOSE SESSION */}

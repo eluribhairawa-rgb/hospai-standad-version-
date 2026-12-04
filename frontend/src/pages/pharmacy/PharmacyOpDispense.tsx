@@ -1203,7 +1203,7 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
 
     setReturnSubmitting(true);
     try {
-      const ret = await apiFetch<{ return_id: number | null; refund_amount?: number | null }>("/api/pharmacy/returns", {
+      const ret = await apiFetch<{ return_id: number | null; status?: string; insurance_bill_reduced?: boolean }>("/api/pharmacy/returns", {
         method: "POST",
         body: JSON.stringify({
           original_sale_id: returnItem.id,
@@ -1212,15 +1212,15 @@ export default function PharmacyOpDispense({ setNotice, onNavigate }: Props) {
         }),
       });
 
-      let refundText = "";
-      if (ret?.return_id) {
-        try {
-          const res = await apiFetch<{ credit_note: CreditNote }>(`/api/pharmacy/returns/${ret.return_id}/credit-note`);
-          setLastCreditNote(res.credit_note);
-          refundText = ` Refund ₹${res.credit_note.refund_amount.toFixed(2)} (${res.credit_note.credit_note_no}).`;
-        } catch { /* the return is saved; the credit note can be reprinted from Inventory > Patient Returns */ }
+      setLastCreditNote(null);
+      if (ret?.insurance_bill_reduced) {
+        setNotice({ type: "success", message: `Insurance bill adjusted for ${returnItem.medicine_name}.` });
+      } else {
+        setNotice({
+          type: "success",
+          message: `Return submitted for ${returnItem.medicine_name} (Pending pharmacist inspection). Refund and Credit Note will be issued upon approval.`,
+        });
       }
-      setNotice({ type: "success", message: `Return processed and refund applied for ${returnItem.medicine_name}.${refundText}` });
       setReturnItem(null);
       setReturnReason("");
       setReturnQty("1");

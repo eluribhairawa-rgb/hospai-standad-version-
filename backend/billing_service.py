@@ -13,24 +13,29 @@ from database import IST_TIMEZONE
 import legacy_sql
 from legacy_queries import resolve_hospital_id, current_ist_datetime, get_admission_insurer, create_ip_insurance_claim, NOT_INSURED_MESSAGE
 
-D_ZERO = Decimal("0.00")
+D_ZERO = Decimal("0")
 
 
 def to_decimal(val) -> Decimal:
+    """Parse monetary input into an exact Decimal without rounding or truncation."""
     if val is None or val == "":
         return D_ZERO
+    if isinstance(val, Decimal):
+        return val
     try:
-        return Decimal(str(val)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return Decimal(str(val).strip())
     except Exception:
         return D_ZERO
 
 
 def quantize_dec(val) -> Decimal:
-    if val is None or val == "":
-        return D_ZERO
-    if not isinstance(val, Decimal):
-        val = to_decimal(val)
-    return val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    """Preserve exact Decimal precision without forced scale rounding."""
+    return to_decimal(val)
+
+
+def dec_str(val) -> str:
+    """Serialize a monetary value as an exact non-scientific decimal string."""
+    return format(to_decimal(val), "f")
 
 
 def sanitize_csv_cell(val) -> str:

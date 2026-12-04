@@ -16,18 +16,99 @@ type Props = {
   onSelectPatient?: (p: any) => void;
 };
 
-const fmt = (n: number) =>
-  Number(n || 0).toLocaleString("en-IN", {
+const fmt = (n: number | string) => {
+  const num = Number(n || 0);
+  if (typeof n === "string" && n.includes(".")) {
+    return n;
+  }
+  return num.toLocaleString("en-IN", {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 10,
   });
+};
 
 export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPatient, onSelectPatient }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
   const [patientInfo, setPatientInfo] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"transactions" | "refund_requests" | "allocations">("transactions");
+  const [activeTab, setActiveTab] = useState<"transactions" | "refund_requests" | "allocations" | "credit_notes">("transactions");
+  const [creditNotes, setCreditNotes] = useState<any[]>([]);
+  const [cnInvoiceId, setCnInvoiceId] = useState("");
+  const [cnSubtotal, setCnSubtotal] = useState("");
+  const [cnGstRate, setCnGstRate] = useState("18");
+  const [cnReason, setCnReason] = useState("");
+  const [cnBusy, setCnBusy] = useState(false);
+
+  const loadCreditNotes = async () => {
+    try {
+      const res = await apiFetch("/api/billing/credit-notes");
+      setCreditNotes(Array.isArray(res) ? res : res?.credit_notes || []);
+    } catch {
+      // ignore if user lacks permission
+    }
+  };
+
+  useEffect(() => {
+    loadCreditNotes();
+  }, []);
+
+  const handleCreateCreditNote = async () => {
+    if (!cnInvoiceId.trim() || !cnSubtotal.trim() || !cnReason.trim()) {
+      setNotice({ type: "warning", message: "Invoice ID, subtotal, and reason are required." });
+      return;
+    }
+    setCnBusy(true);
+    try {
+      const sub = Number(cnSubtotal);
+      const rate = Number(cnGstRate || 0);
+      const gst = (sub * rate) / 100;
+      const half = gst / 2;
+      await apiFetch("/api/billing/credit-notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invoice_id: Number(cnInvoiceId),
+          subtotal: cnSubtotal.trim(),
+          gst_rate: cnGstRate.trim() || "0",
+          cgst_amount: String(half),
+          sgst_amount: String(half),
+          reason: cnReason.trim(),
+        }),
+      });
+      setNotice({ type: "success", message: "Credit note draft created." });
+      setCnInvoiceId("");
+      setCnSubtotal("");
+      setCnReason("");
+      await loadCreditNotes();
+    } catch (err: any) {
+      reportError(setNotice, err);
+    } finally {
+      setCnBusy(false);
+    }
+  };
+
+  const handleCreditNoteAction = async (id: number, action: "submit" | "approve" | "issue" | "cancel") => {
+    let reason: string | undefined;
+    if (action === "cancel") {
+      reason = window.prompt("Cancellation reason:") || "";
+      if (!reason.trim()) return;
+    }
+    setCnBusy(true);
+    try {
+      await apiFetch(`/api/billing/credit-notes/${id}/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reason ? { reason } : {}),
+      });
+      setNotice({ type: "success", message: `Credit note ${action}ed.` });
+      await loadCreditNotes();
+    } catch (err: any) {
+      reportError(setNotice, err);
+    } finally {
+      setCnBusy(false);
+    }
+  };
 
   // Summary KPIs
   const [summary, setSummary] = useState({
@@ -768,6 +849,13 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
               >
                 Allocation history ({allocations.length})
               </button>
+              <button
+                type="button"
+                className={`billing-tab-btn ${activeTab === "credit_notes" ? "active" : ""}`}
+                onClick={() => setActiveTab("credit_notes")}
+              >
+                Credit notes ({creditNotes.length})
+              </button>
             </div>
 
             <div className="billing-table-responsive">
@@ -1023,6 +1111,129 @@ export default function AdvancesRefundsPage({ setNotice, onNavigate, selectedPat
                     </tbody>
                   </table>
                 )
+              )}
+
+              {/* TAB 4: Credit Notes */}
+              {activeTab === "credit_notes" && (
+                <div style={{ padding: "12px" }}>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px", alignItems: "flex-end" }}>
+                    <input
+                      type="number"
+                      className="billing-form-input"
+                      placeholder="Invoice ID"
+                      value={cnInvoiceId}
+                      onChange={(e) => setCnInvoiceId(e.target.value)}
+                      style={{ width: "120px" }}
+                    />
+                    <input
+                      type="text"
+                      className="billing-form-input"
+                      placeholder="Subtotal"
+                      value={cnSubtotal}
+                      onChange={(e) => setCnSubtotal(e.target.value)}
+                      style={{ width: "130px" }}
+                    />
+                    <input
+                      type="text"
+                      className="billing-form-input"
+                      placeholder="GST %"
+                      value={cnGstRate}
+                      onChange={(e) => setCnGstRate(e.target.value)}
+                      style={{ width: "80px" }}
+                    />
+                    <input
+                      type="text"
+                      className="billing-form-input"
+                      placeholder="Reason for credit note"
+                      value={cnReason}
+                      onChange={(e) => setCnReason(e.target.value)}
+                      style={{ flex: 1, minWidth: "180px" }}
+                    />
+                    <Button onClick={handleCreateCreditNote} disabled={cnBusy}>
+                      Create draft
+                    </Button>
+                  </div>
+                  {creditNotes.length === 0 ? (
+                    <div className="billing-state-box">
+                      <p style={{ margin: 0 }}>No credit notes recorded yet.</p>
+                    </div>
+                  ) : (
+                    <table className="billing-table">
+                      <thead>
+                        <tr>
+                          <th>CN No</th>
+                          <th>Invoice</th>
+                          <th>Status</th>
+                          <th>Reason</th>
+                          <th style={{ textAlign: "right" }}>Subtotal</th>
+                          <th style={{ textAlign: "right" }}>GST</th>
+                          <th style={{ textAlign: "right" }}>Total</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {creditNotes.map((cn) => (
+                          <tr key={cn.id}>
+                            <td style={{ fontWeight: 600 }}>{cn.credit_note_no}</td>
+                            <td>#{cn.invoice_id}</td>
+                            <td>
+                              <span style={{ background: "#f1f5f9", padding: "2px 8px", borderRadius: "4px", fontSize: "0.75rem", fontWeight: 600 }}>
+                                {cn.status}
+                              </span>
+                            </td>
+                            <td style={{ color: "#64748b" }}>{cn.reason}</td>
+                            <td style={{ textAlign: "right" }}>₹{fmt(cn.subtotal)}</td>
+                            <td style={{ textAlign: "right" }}>₹{fmt(cn.gst_amount)}</td>
+                            <td style={{ textAlign: "right", fontWeight: 700 }}>₹{fmt(cn.total_amount)}</td>
+                            <td style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                              {cn.status === "draft" && (
+                                <button type="button" className="billing-tab-btn" disabled={cnBusy} onClick={() => handleCreditNoteAction(cn.id, "submit")}>
+                                  Submit
+                                </button>
+                              )}
+                              {cn.status === "pending_approval" && (
+                                <button type="button" className="billing-tab-btn" disabled={cnBusy} onClick={() => handleCreditNoteAction(cn.id, "approve")}>
+                                  Approve
+                                </button>
+                              )}
+                              {cn.status === "approved" && (
+                                <button type="button" className="billing-tab-btn" disabled={cnBusy} onClick={() => handleCreditNoteAction(cn.id, "issue")}>
+                                  Issue
+                                </button>
+                              )}
+                              {cn.status !== "cancelled" && (
+                                <button type="button" className="billing-tab-btn" disabled={cnBusy} onClick={() => handleCreditNoteAction(cn.id, "cancel")}>
+                                  Cancel
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="billing-tab-btn"
+                                onClick={() =>
+                                  printViaIframe(
+                                    buildPrintDocumentHtml({
+                                      title: `Credit Note ${cn.credit_note_no}`,
+                                      subtitle: `Invoice #${cn.invoice_id} · Status: ${cn.status}`,
+                                      rows: [
+                                        { label: "Credit Note No", value: cn.credit_note_no },
+                                        { label: "Subtotal", value: `₹${fmt(cn.subtotal)}` },
+                                        { label: "GST", value: `₹${fmt(cn.gst_amount)}` },
+                                        { label: "Total", value: `₹${fmt(cn.total_amount)}` },
+                                        { label: "Reason", value: cn.reason },
+                                      ],
+                                    })
+                                  )
+                                }
+                              >
+                                Print
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
               )}
             </div>
           </div>

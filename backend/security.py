@@ -53,6 +53,11 @@ MODULE_PERMISSION_MAP = {
     "consultation": {"patients.read", "patients.write"},
     "doctor-prescription": {"patients.read", "patients.write", "clinical.author"},
     "billing": {"billing.read", "billing.write"},
+    "billing-supervisor": {
+        "billing.read", "billing.write", "billing.supervisor",
+        "billing.refund_approve", "billing.credit_note_approve",
+        "billing.cancel", "billing.correct", "billing.ledger",
+    },
     "pharmacy": {
         "pharmacy.read", "pharmacy.write", "patients.read",
         "pharmacy.dispense", "pharmacy.receive", "pharmacy.adjust",
@@ -103,6 +108,8 @@ MODULE_PERMISSION_MAP = {
 ADMIN_PERMISSIONS = {
     "patients.read", "patients.write", "patients.delete",
     "billing.read", "billing.write", "billing.supervisor",
+    "billing.refund_approve", "billing.credit_note_approve",
+    "billing.cancel", "billing.correct", "billing.ledger",
     "lab.read", "lab.write",
     "hr.read", "hr.write",
     "ot.read", "ot.write",
