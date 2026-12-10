@@ -17,6 +17,7 @@ export default function BrandingPage({ setNotice }: Props) {
   const [cfg, setCfg] = useState<BrandingConfig | null>(null);
   const [title, setTitle] = useState("");
   const [titleFontSize, setTitleFontSize] = useState("");
+  const [titleAlignment, setTitleAlignment] = useState<Alignment>("center");
   const [footerText, setFooterText] = useState("");
   const [alignment, setAlignment] = useState<Alignment>("left");
   const [offsetX, setOffsetX] = useState("0");
@@ -32,6 +33,7 @@ export default function BrandingPage({ setNotice }: Props) {
     setCfg(data);
     setTitle(data.hospital_title || "");
     setTitleFontSize(data.title_font_size_pt != null ? String(data.title_font_size_pt) : "");
+    setTitleAlignment(data.title_alignment || "center");
     setFooterText(data.footer_text || "");
     setAlignment(data.logo_alignment || "left");
     setOffsetX(String(data.logo_offset_x_mm ?? 0));
@@ -91,6 +93,7 @@ export default function BrandingPage({ setNotice }: Props) {
         body: JSON.stringify({
           hospital_title: title,
           title_font_size_pt: customPt != null && !isNaN(customPt) ? customPt : null,
+          title_alignment: titleAlignment,
           footer_text: footerText,
           logo_alignment: alignment,
           logo_offset_x_mm: Number(offsetX) || 0,
@@ -117,7 +120,7 @@ export default function BrandingPage({ setNotice }: Props) {
       await apiFetch("/api/branding/footer", { method: "DELETE" });
       const data = await apiFetch<BrandingConfig>("/api/branding", {
         method: "PUT",
-        body: JSON.stringify({ hospital_title: "", title_font_size_pt: null, footer_text: "", logo_alignment: "left", logo_offset_x_mm: 0, logo_offset_y_mm: 0, auto_fit_scaling: true }),
+        body: JSON.stringify({ hospital_title: "", title_font_size_pt: null, title_alignment: "center", footer_text: "", logo_alignment: "left", logo_offset_x_mm: 0, logo_offset_y_mm: 0, auto_fit_scaling: true }),
       });
       hydrate(data);
       applyBranding(null);
@@ -152,8 +155,9 @@ export default function BrandingPage({ setNotice }: Props) {
   const titleFontSizePt = (customPt && !isNaN(customPt) && customPt >= 6 && customPt <= 36)
     ? customPt
     : (maxLineLen <= 20 ? 18 : maxLineLen <= 32 ? 15.5 : maxLineLen <= 48 ? 13.5 : maxLineLen <= 65 ? 11.5 : 10);
+  const titleAlignItems = titleAlignment === "left" ? "flex-start" : titleAlignment === "right" ? "flex-end" : "center";
   const titleEl = titleLines.length ? (
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, textAlign: "center" }}>
+    <div style={{ flex: 1, width: "100%", display: "flex", flexDirection: "column", alignItems: titleAlignItems, justifyContent: "center", gap: 2, textAlign: titleAlignment }}>
       {titleLines.map((line, idx) => (
         <div
           key={idx}
@@ -250,6 +254,17 @@ export default function BrandingPage({ setNotice }: Props) {
                   </Button>
                 ))}
               </div>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 14 }}>
+            <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Alignment</div>
+            <div className="branding-seg" role="group" aria-label="Hospital title alignment">
+              {(["left", "center", "right"] as Alignment[]).map((a) => (
+                <Button key={a} variant={titleAlignment === a ? "primary" : "secondary"} size="sm" aria-pressed={titleAlignment === a} onClick={() => setTitleAlignment(a)}>
+                  {a[0].toUpperCase() + a.slice(1)}
+                </Button>
+              ))}
             </div>
           </div>
         </section>
@@ -382,7 +397,7 @@ export default function BrandingPage({ setNotice }: Props) {
                     </div>
                   ) : alignment === "right" ? (
                     <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                      <div style={{ width: lw * PX_PER_MM, flexShrink: 0, visibility: "hidden" }} aria-hidden="true" />
+                      {titleAlignment === "center" && <div style={{ width: lw * PX_PER_MM, flexShrink: 0, visibility: "hidden" }} aria-hidden="true" />}
                       {titleEl}
                       <div style={{ width: lw * PX_PER_MM, flexShrink: 0, display: "flex", justifyContent: "flex-end" }}>{logoEl}</div>
                     </div>
@@ -390,7 +405,7 @@ export default function BrandingPage({ setNotice }: Props) {
                     <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                       <div style={{ width: lw * PX_PER_MM, flexShrink: 0, display: "flex", justifyContent: "flex-start" }}>{logoEl}</div>
                       {titleEl}
-                      <div style={{ width: lw * PX_PER_MM, flexShrink: 0, visibility: "hidden" }} aria-hidden="true" />
+                      {titleAlignment === "center" && <div style={{ width: lw * PX_PER_MM, flexShrink: 0, visibility: "hidden" }} aria-hidden="true" />}
                     </div>
                   )
                 ) : trimmedTitle ? (

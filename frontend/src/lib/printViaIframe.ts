@@ -105,7 +105,9 @@ function buildBrandRowHtml(): string {
   const titleContent = lines.length > 1
     ? lines.map((l, idx) => `<div style="font: ${idx === 0 ? 800 : 600} ${idx === 0 ? fontSizePt : Math.max(fontSizePt - 3, 9.5)}pt Arial, Helvetica, sans-serif; color: ${idx === 0 ? "#000" : "#334155"}; text-transform: uppercase; line-height: 1.25; letter-spacing: -0.2px;">${escapeBrandText(l)}</div>`).join("")
     : `<div style="font: 800 ${fontSizePt}pt Arial, Helvetica, sans-serif; color: #000; text-transform: uppercase; line-height: 1.25; letter-spacing: -0.2px;">${escapeBrandText(titleText)}</div>`;
-  const titleHtml = `<div style="flex: 1; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm;">${titleContent}</div>`;
+  const titleAlign = b.title_alignment || "center";
+  const titleAlignItems = titleAlign === "left" ? "flex-start" : titleAlign === "right" ? "flex-end" : "center";
+  const titleHtml = `<div style="flex: 1; width: 100%; text-align: ${titleAlign}; display: flex; flex-direction: column; align-items: ${titleAlignItems}; justify-content: center; gap: 1mm;">${titleContent}</div>`;
 
   if (!b.logo?.data_uri) {
     return `<div class="hospai-shared-brand-row" style="align-items: center; justify-content: center; min-height: auto; padding: 2.5mm 0;">
@@ -134,7 +136,7 @@ function buildBrandRowHtml(): string {
 
   if (b.logo_alignment === "right") {
     return `<div class="hospai-shared-brand-row" style="align-items: center; justify-content: space-between; min-height: auto; gap: 3mm; padding: 2.5mm 0;">
-      <div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; visibility: hidden;" aria-hidden="true"></div>
+      ${titleAlign === "center" ? `<div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; visibility: hidden;" aria-hidden="true"></div>` : ""}
       ${titleHtml}
       <div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; display: flex; align-items: center; justify-content: flex-end; overflow: visible;">${logoImg}</div>
     </div>`;
@@ -144,7 +146,7 @@ function buildBrandRowHtml(): string {
   return `<div class="hospai-shared-brand-row" style="align-items: center; justify-content: space-between; min-height: auto; gap: 3mm; padding: 2.5mm 0;">
     <div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; display: flex; align-items: center; justify-content: flex-start; overflow: visible;">${logoImg}</div>
     ${titleHtml}
-    <div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; visibility: hidden;" aria-hidden="true"></div>
+    ${titleAlign === "center" ? `<div style="flex-shrink: 0; width: ${w.toFixed(2)}mm; visibility: hidden;" aria-hidden="true"></div>` : ""}
   </div>`;
 }
 

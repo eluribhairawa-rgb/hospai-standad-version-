@@ -35,6 +35,7 @@ def _serialize(row, with_data=False):
         "configured": svc._is_custom(row),
         "hospital_title": row.get("hospital_title") or "",
         "title_font_size_pt": float(row.get("title_font_size_pt")) if row.get("title_font_size_pt") is not None else None,
+        "title_alignment": row.get("title_alignment") or "center",
         "logo_alignment": row.get("logo_alignment") or "left",
         "logo_offset_x_mm": float(row.get("logo_offset_x_mm") or 0),
         "logo_offset_y_mm": float(row.get("logo_offset_y_mm") or 0),
@@ -72,12 +73,15 @@ def update_branding_settings(request: Request, payload: dict = Body(...), db: Se
     title = str(payload.get("hospital_title") or "").strip()
     footer_text = str(payload.get("footer_text") or "").strip()
     align = str(payload.get("logo_alignment") or "left").strip().lower()
+    title_align = str(payload.get("title_alignment") or "center").strip().lower()
     if len(title) > 200:
         raise HTTPException(400, "Hospital title must be 200 characters or fewer.")
     if len(footer_text) > 500:
         raise HTTPException(400, "Footer text must be 500 characters or fewer.")
     if align not in svc.ALIGNMENTS:
         raise HTTPException(400, "Logo alignment must be left, center or right.")
+    if title_align not in svc.ALIGNMENTS:
+        raise HTTPException(400, "Hospital title alignment must be left, center or right.")
     try:
         ox = float(payload.get("logo_offset_x_mm") or 0)
         oy = float(payload.get("logo_offset_y_mm") or 0)
@@ -98,12 +102,12 @@ def update_branding_settings(request: Request, payload: dict = Body(...), db: Se
     # No control characters in text that is drawn onto documents (preserves \r and \n).
     title, footer_text = (re.sub(r"[\x00-\x09\x0b\x0c\x0e-\x1f\x7f]", " ", v) for v in (title, footer_text))
     _ensure_row(db, hospital_id, user.get("username"))
-    db.execute(text("""UPDATE document_branding SET hospital_title = :t, title_font_size_pt = :fs, footer_text = :f, logo_alignment = :a,
+    db.execute(text("""UPDATE document_branding SET hospital_title = :t, title_font_size_pt = :fs, title_alignment = :ta, footer_text = :f, logo_alignment = :a,
                        logo_offset_x_mm = :ox, logo_offset_y_mm = :oy, auto_fit_scaling = :af,
                        version = version + 1, updated_by = :u, updated_at = NOW() WHERE hospital_id = :h"""),
-               {"t": title or None, "fs": font_size_pt, "f": footer_text or None, "a": align, "ox": ox, "oy": oy,
+               {"t": title or None, "fs": font_size_pt, "ta": title_align, "f": footer_text or None, "a": align, "ox": ox, "oy": oy,
                 "af": bool(payload.get("auto_fit_scaling", True)), "u": user.get("username"), "h": hospital_id})
-    log_audit_event(db, user, client_ip(request), "update", "branding", str(hospital_id), {"title": title, "alignment": align})
+    log_audit_event(db, user, client_ip(request), "update", "branding", str(hospital_id), {"title": title, "title_alignment": title_align, "alignment": align})
     db.commit()
     svc.invalidate(hospital_id)
     return _serialize(svc.fetch_row(db, hospital_id))

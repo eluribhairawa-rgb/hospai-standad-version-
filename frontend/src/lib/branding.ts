@@ -8,6 +8,7 @@ export type BrandingConfig = {
   configured: boolean;
   hospital_title: string;
   title_font_size_pt?: number | null;
+  title_alignment?: "left" | "center" | "right";
   logo_alignment: "left" | "center" | "right";
   logo_offset_x_mm: number;
   logo_offset_y_mm: number;

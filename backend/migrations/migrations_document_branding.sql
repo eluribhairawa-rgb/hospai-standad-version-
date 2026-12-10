@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS document_branding (
     hospital_id      INTEGER PRIMARY KEY,
     hospital_title   VARCHAR(200),
     title_font_size_pt NUMERIC(4,1),
+    title_alignment  VARCHAR(10) NOT NULL DEFAULT 'center',
     logo_path        VARCHAR(500),
     logo_mime        VARCHAR(50),
     logo_width_px    INTEGER,
@@ -20,3 +21,5 @@ CREATE TABLE IF NOT EXISTS document_branding (
     updated_by       VARCHAR(100),
     updated_at       TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE document_branding ADD COLUMN IF NOT EXISTS title_alignment VARCHAR(10) NOT NULL DEFAULT 'center';

@@ -1751,8 +1751,19 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
             const rxFontSize = tLen > 45 ? "15px" : tLen > 32 ? "18px" : tLen > 22 ? "21px" : "24px";
             const hasLogo = !!docBrand?.logo?.data_uri;
             const align = docBrand?.logo_alignment || "left";
+            const titleAlign = docBrand?.title_alignment || "center";
+            const titleAlignItems = titleAlign === "left" ? "flex-start" : titleAlign === "right" ? "flex-end" : "center";
             const titleCol = (
-              <div className="rx-sheet-title-col" style={{ flex: 1, minWidth: 0, textAlign: hasLogo && !titleText ? "left" : "center", alignItems: "center" }}>
+              <div
+                className="rx-sheet-title-col"
+                style={{
+                  flex: 1,
+                  width: "100%",
+                  minWidth: 0,
+                  textAlign: titleText ? titleAlign : (hasLogo ? "left" : "center"),
+                  alignItems: titleText ? titleAlignItems : "center",
+                }}
+              >
                 <div className="rx-sheet-brand-name" style={{ fontSize: rxFontSize, wordBreak: "break-word", whiteSpace: "pre-line" }}>
                   {titleText ? titleText : <>Hosp<span className="brand-red">AI</span></>}
                 </div>
@@ -1791,9 +1802,9 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
               return <div style={{ ...wrap, flexDirection: "column", justifyContent: "center" }}>{logoImg}{titleCol}</div>;
             }
             if (align === "right") {
-              return <div style={{ ...wrap, justifyContent: "space-between" }}>{slot("flex-start", false)}{titleCol}{slot("flex-end", true)}</div>;
+              return <div style={{ ...wrap, justifyContent: "space-between" }}>{titleAlign === "center" ? slot("flex-start", false) : null}{titleCol}{slot("flex-end", true)}</div>;
             }
-            return <div style={{ ...wrap, justifyContent: "space-between" }}>{slot("flex-start", true)}{titleCol}{slot("flex-end", false)}</div>;
+            return <div style={{ ...wrap, justifyContent: "space-between" }}>{slot("flex-start", true)}{titleCol}{titleAlign === "center" ? slot("flex-end", false) : null}</div>;
           })()}
         </div>
 
@@ -1976,7 +1987,7 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
         <div className="rx-sheet-signature-block">
           <div className="sig-name">{opts.doctorName}</div>
           <div className="sig-dept">{opts.department}</div>
-          <div className="sig-reg">Reg. No: TSMC-48291 • {docBrand?.hospital_title || "HospAI"} HMS</div>
+          <div className="sig-reg">{docBrand?.hospital_title || "HospAI"} HMS</div>
         </div>
 
         {/* Footer */}
