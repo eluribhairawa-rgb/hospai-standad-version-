@@ -181,6 +181,13 @@ type GoodsReceipt = {
   items?: GoodsReceiptItem[];
 };
 
+// Hand-off from other pages (e.g. Pharmacy Overview "New Purchase Request").
+// App remounts the page right after navigation (pageKeys bump), so the intent
+// is kept here for a short window instead of being lost with the first mount.
+type PurchasesIntent = { tab?: string; openPrModal: boolean; medicine?: string; at: number };
+let pendingPurchasesIntent: PurchasesIntent | null = null;
+const PURCHASES_INTENT_TTL_MS = 2000;
+
 export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
   const [activeTab, setActiveTab] = useState<"grn" | "grn_history" | "pr" | "po" | "returns">("grn");
 
@@ -228,6 +235,7 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
   };
 
   const resetPrModal = () => {
+    pendingPurchasesIntent = null;
     setPrItems([{ medicine_name: "", quantity: 50, notes: "" }]);
     setPrUrgency("normal");
     setPrNotes("");
@@ -437,26 +445,42 @@ export default function PharmacyPurchasesGrn({ setNotice, onNavigate }: Props) {
   useEffect(() => {
     void loadData();
 
+    const readStored = (k: string) => localStorage.getItem(k) || sessionStorage.getItem(k);
+    const clearStored = (k: string) => {
+      localStorage.removeItem(k);
+      sessionStorage.removeItem(k);
+    };
+
     const checkOpenPr = () => {
-      const savedTab = localStorage.getItem("pharmacy_purchases_tab") || sessionStorage.getItem("pharmacy_purchases_tab");
-      if (savedTab) {
-        localStorage.removeItem("pharmacy_purchases_tab");
-        sessionStorage.removeItem("pharmacy_purchases_tab");
-        setActiveTab(savedTab as any);
+      const savedTab = readStored("pharmacy_purchases_tab");
+      const shouldOpenPr = readStored("open_new_pr_modal") === "true";
+      if (savedTab || shouldOpenPr) {
+        const medName = shouldOpenPr ? readStored("open_new_pr_medicine") : null;
+        clearStored("pharmacy_purchases_tab");
+        clearStored("open_new_pr_modal");
+        if (shouldOpenPr) clearStored("open_new_pr_medicine");
+        pendingPurchasesIntent = {
+          tab: savedTab || undefined,
+          openPrModal: shouldOpenPr,
+          medicine: medName || undefined,
+          at: Date.now(),
+        };
       }
 
-      const shouldOpenPr = localStorage.getItem("open_new_pr_modal") || sessionStorage.getItem("open_new_pr_modal");
-      if (shouldOpenPr === "true") {
-        localStorage.removeItem("open_new_pr_modal");
-        sessionStorage.removeItem("open_new_pr_modal");
+      const intent = pendingPurchasesIntent;
+      if (!intent) return;
+      if (Date.now() - intent.at > PURCHASES_INTENT_TTL_MS) {
+        pendingPurchasesIntent = null;
+        return;
+      }
+      if (intent.openPrModal) {
         setActiveTab("pr");
         setNewPrModalOpen(true);
-        const medName = localStorage.getItem("open_new_pr_medicine") || sessionStorage.getItem("open_new_pr_medicine");
-        if (medName) {
-          localStorage.removeItem("open_new_pr_medicine");
-          sessionStorage.removeItem("open_new_pr_medicine");
-          setPrItems([{ medicine_name: medName, quantity: 50, notes: "" }]);
+        if (intent.medicine) {
+          setPrItems([{ medicine_name: intent.medicine, quantity: 50, notes: "" }]);
         }
+      } else if (intent.tab) {
+        setActiveTab(intent.tab as any);
       }
     };
 
