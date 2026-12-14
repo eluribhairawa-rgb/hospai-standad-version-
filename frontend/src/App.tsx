@@ -1808,7 +1808,7 @@ function App() {
             selectedPatient={selectedPatient}
             setNotice={setNotice}
             canEdit={hasPermission("patients.write")}
-            canDelete={hasPermission("patients.delete")}
+            canDelete={user?.user_type === "super_admin"}
             canReadBilling={hasPermission("billing.read")}
             canReadLab={hasPermission("lab.read")}
             ocrLanguage={ocrLanguage}

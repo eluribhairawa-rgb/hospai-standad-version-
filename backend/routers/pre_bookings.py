@@ -22,6 +22,7 @@ def _pre_booking_to_dict(pb: PreBooking) -> dict:
         "phone_country_code": pb.phone_country_code or "+91",
         "dob": pb.dob.isoformat() if pb.dob else None,
         "age": pb.age,
+        "gender": pb.gender,
         "email": pb.email,
         "appointment_date": pb.appointment_date.isoformat() if pb.appointment_date else None,
         "appointment_time": pb.appointment_time,
@@ -139,6 +140,7 @@ def create_pre_booking(
         except (ValueError, TypeError):
             pass
 
+    gender_val = str(payload.get("gender") or "").strip() or None
     email_val = str(payload.get("email") or "").strip() or None
     appointment_time_val = str(payload.get("appointment_time") or "").strip() or None
     department_val = str(payload.get("department") or "").strip() or None
@@ -163,6 +165,7 @@ def create_pre_booking(
         phone_country_code=validated_code,
         dob=dob_val,
         age=age_val,
+        gender=gender_val,
         email=email_val,
         appointment_date=appointment_date_val,
         appointment_time=appointment_time_val,
@@ -242,6 +245,9 @@ def update_pre_booking(
                 pass
         else:
             pb.age = None
+
+    if "gender" in payload:
+        pb.gender = str(payload["gender"]).strip() or None
 
     if "email" in payload:
         pb.email = str(payload["email"]).strip() or None

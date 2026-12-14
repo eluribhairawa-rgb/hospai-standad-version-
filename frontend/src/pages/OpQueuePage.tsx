@@ -6,6 +6,8 @@ import { apiFetch, reportError } from "../lib/api";
 import type { Notice } from "../types";
 import OpQueueTvDisplay from "./OpQueueTvDisplay";
 import DateCalendarPicker, { toIsoDate } from "../components/DateCalendarPicker";
+import { printViaIframe } from "../lib/printViaIframe";
+import { brandTitle, escapeBrandText } from "../lib/branding";
 
 type Props = {
   setNotice: Dispatch<SetStateAction<Notice | null>>;
@@ -41,7 +43,7 @@ export type QueueItem = {
 };
 
 
-export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: Props) {
+export default function OpQueuePage({ setNotice, onOpenPatient, onNavigate, scopedDoctor }: Props) {
   // Queue list state -- starts empty and is populated from the real
   // /api/appointments fetch below; never seeded with fabricated patients.
   const [queue, setQueue] = useState<QueueItem[]>([]);
@@ -67,6 +69,284 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
   const [patientProfile, setPatientProfile] = useState<any | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [copiedUhid, setCopiedUhid] = useState(false);
+
+  // Vitals Entry Modal state (opened from the 'i' action menu)
+  const [vitalsPatient, setVitalsPatient] = useState<QueueItem | null>(null);
+  const [latestVital, setLatestVital] = useState<any | null>(null);
+  const [loadingVitals, setLoadingVitals] = useState(false);
+  const [savingVitals, setSavingVitals] = useState(false);
+  const [vitalsBp, setVitalsBp] = useState("");
+  const [vitalsPulse, setVitalsPulse] = useState("");
+  const [vitalsTemp, setVitalsTemp] = useState("");
+  const [vitalsSpo2, setVitalsSpo2] = useState("");
+  const [vitalsRespRate, setVitalsRespRate] = useState("");
+  const [vitalsHeight, setVitalsHeight] = useState("");
+  const [vitalsWeight, setVitalsWeight] = useState("");
+  const [vitalsPainScore, setVitalsPainScore] = useState("");
+  const [vitalsBloodSugar, setVitalsBloodSugar] = useState("");
+  const [vitalsChiefComplaint, setVitalsChiefComplaint] = useState("");
+
+  // Recent Prescription Modal state (opened from the 'i' action menu)
+  const [rxPatient, setRxPatient] = useState<QueueItem | null>(null);
+  const [rxList, setRxList] = useState<any[]>([]);
+  const [selectedRxIndex, setSelectedRxIndex] = useState(0);
+  const [rxLatestVital, setRxLatestVital] = useState<any | null>(null);
+  const [loadingRx, setLoadingRx] = useState(false);
+
+  const clampPainScore = (raw: string) => {
+    const digits = raw.replace(/\D/g, "").slice(0, 2);
+    if (!digits) return "";
+    const n = parseInt(digits, 10);
+    return n > 10 ? "10" : String(n);
+  };
+
+  const resetVitalsFields = () => {
+    setVitalsBp("");
+    setVitalsPulse("");
+    setVitalsTemp("");
+    setVitalsSpo2("");
+    setVitalsRespRate("");
+    setVitalsHeight("");
+    setVitalsWeight("");
+    setVitalsPainScore("");
+    setVitalsBloodSugar("");
+    setVitalsChiefComplaint("");
+  };
+
+  const handleOpenVitalsModal = async (patient: QueueItem) => {
+    setOpenActionDropdownId(null);
+    setOpenStatusDropdownId(null);
+    resetVitalsFields();
+    setVitalsChiefComplaint(patient.symptoms || "");
+    setLatestVital(null);
+    setVitalsPatient(patient);
+    if (!patient.uhid) return;
+    setLoadingVitals(true);
+    try {
+      const res = await apiFetch<{ vitals?: any[] }>(`/api/patients/${encodeURIComponent(patient.uhid)}/vitals`);
+      const list = Array.isArray(res?.vitals) ? res.vitals : [];
+      if (list.length > 0) {
+        const sorted = [...list].sort((a, b) => {
+          const tA = a.recorded_at ? new Date(a.recorded_at).getTime() : 0;
+          const tB = b.recorded_at ? new Date(b.recorded_at).getTime() : 0;
+          return (tB || b.id || 0) - (tA || a.id || 0);
+        });
+        setLatestVital(sorted[0]);
+      }
+    } catch {
+      // Non-fatal: still allow recording new vitals
+    } finally {
+      setLoadingVitals(false);
+    }
+  };
+
+  const handleSaveVitals = async () => {
+    if (!vitalsPatient?.uhid) {
+      setNotice({ type: "warning", message: "A valid patient UHID is required to record vitals." });
+      return;
+    }
+    const hasAny =
+      vitalsBp.trim() ||
+      vitalsPulse.trim() ||
+      vitalsTemp.trim() ||
+      vitalsSpo2.trim() ||
+      vitalsRespRate.trim() ||
+      vitalsHeight.trim() ||
+      vitalsWeight.trim() ||
+      vitalsPainScore.trim() ||
+      vitalsBloodSugar.trim() ||
+      vitalsChiefComplaint.trim();
+    if (!hasAny) {
+      setNotice({ type: "warning", message: "Please enter at least one vital value or chief complaint before saving." });
+      return;
+    }
+    setSavingVitals(true);
+    try {
+      const trimmedComplaint = vitalsChiefComplaint.trim();
+      await apiFetch(`/api/patients/${encodeURIComponent(vitalsPatient.uhid)}/vitals`, {
+        method: "POST",
+        body: JSON.stringify({
+          bp: vitalsBp.trim() || undefined,
+          pulse: vitalsPulse.trim() || undefined,
+          temperature: vitalsTemp.trim() || undefined,
+          spo2: vitalsSpo2.trim() || undefined,
+          respiratory_rate: vitalsRespRate.trim() || undefined,
+          height: vitalsHeight.trim() || undefined,
+          weight: vitalsWeight.trim() || undefined,
+          pain_score: vitalsPainScore.trim() || undefined,
+          blood_sugar: vitalsBloodSugar.trim() || undefined,
+          symptoms: trimmedComplaint || undefined,
+        }),
+      });
+      if (trimmedComplaint) {
+        setQueue((prev) =>
+          prev.map((q) => (q.id === vitalsPatient.id ? { ...q, symptoms: trimmedComplaint } : q))
+        );
+      }
+      setNotice({
+        type: "success",
+        message: `Vitals recorded for ${vitalsPatient.name} (${vitalsPatient.uhid}). Updated in Doctor Prescription, Patient Journey, and Patients.`,
+      });
+      setVitalsPatient(null);
+      resetVitalsFields();
+    } catch (err) {
+      reportError(setNotice, err as { message?: string; status?: number }, "Failed to save patient vitals.");
+    } finally {
+      setSavingVitals(false);
+    }
+  };
+
+  const handleOpenPrescription = async (patient: QueueItem) => {
+    setOpenActionDropdownId(null);
+    setOpenStatusDropdownId(null);
+    setRxPatient(patient);
+    setRxList([]);
+    setSelectedRxIndex(0);
+    setRxLatestVital(null);
+    if (!patient.uhid) return;
+    setLoadingRx(true);
+    try {
+      const [rxRes, vitalsRes] = await Promise.all([
+        apiFetch<{ prescriptions?: any[] }>(`/api/prescriptions?patient_id=${encodeURIComponent(patient.uhid)}`),
+        apiFetch<{ vitals?: any[] }>(`/api/patients/${encodeURIComponent(patient.uhid)}/vitals`).catch(() => ({ vitals: [] })),
+      ]);
+      const list = Array.isArray(rxRes?.prescriptions) ? rxRes.prescriptions : [];
+      setRxList(list);
+      const vList = Array.isArray(vitalsRes?.vitals) ? vitalsRes.vitals : [];
+      if (vList.length > 0) {
+        const sortedV = [...vList].sort((a, b) => {
+          const tA = a.recorded_at ? new Date(a.recorded_at).getTime() : 0;
+          const tB = b.recorded_at ? new Date(b.recorded_at).getTime() : 0;
+          return (tB || b.id || 0) - (tA || a.id || 0);
+        });
+        setRxLatestVital(sortedV[0]);
+      }
+    } catch (err) {
+      reportError(setNotice, err as { message?: string; status?: number }, "Failed to load patient prescriptions.");
+    } finally {
+      setLoadingRx(false);
+    }
+  };
+
+  const handleOpenInDoctorPrescription = (patient: QueueItem) => {
+    setRxPatient(null);
+    try {
+      sessionStorage.setItem(
+        "hospai_open_rx_patient",
+        JSON.stringify({
+          uhid: patient.uhid,
+          name: patient.name,
+          appointmentId: patient.appointmentId,
+          token: patient.token,
+          doctor: patient.doctor,
+          department: patient.department,
+        })
+      );
+    } catch {
+      // ignore storage failure
+    }
+    if (onNavigate) {
+      onNavigate("doctor-prescription");
+    } else {
+      window.location.href = "/doctor-prescription";
+    }
+  };
+
+  const handlePrintPrescription = () => {
+    if (!rxPatient || rxList.length === 0) return;
+    const rx = rxList[selectedRxIndex];
+    if (!rx) return;
+    const esc = (v: unknown) => escapeBrandText(String(v ?? ""));
+    const rxDate = rx.created_at
+      ? new Date(rx.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+      : new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    const meds: any[] = Array.isArray(rx.medicines) ? rx.medicines : [];
+    const medsRows = meds.length
+      ? meds
+          .map(
+            (m, i) => `
+          <tr>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:center;">${i + 1}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:600;">${esc(m.medicine_name || "-")}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;">${esc(m.dosage || "-")}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;">${esc(m.frequency || m.freq_custom || "-")}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;">${esc(m.duration || "-")}</td>
+            <td style="padding:7px 8px;border:1px solid #cbd5e1;">${esc(m.instructions || "-")}</td>
+          </tr>`
+          )
+          .join("")
+      : `<tr><td colspan="6" style="padding:10px;border:1px solid #cbd5e1;text-align:center;color:#64748b;">No medicines recorded</td></tr>`;
+
+    const vitalItems = rxLatestVital
+      ? [
+          rxLatestVital.bp ? `BP: ${esc(rxLatestVital.bp)}` : "",
+          rxLatestVital.pulse != null ? `Pulse: ${esc(rxLatestVital.pulse)} bpm` : "",
+          rxLatestVital.temperature != null ? `Temp: ${esc(rxLatestVital.temperature)} °F` : "",
+          rxLatestVital.spo2 != null ? `SpO2: ${esc(rxLatestVital.spo2)}%` : "",
+          rxLatestVital.weight != null ? `Weight: ${esc(rxLatestVital.weight)} kg` : "",
+        ].filter(Boolean)
+      : [];
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Prescription - ${esc(rxPatient.name)}</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 20px; font-size: 12.5px; line-height: 1.45; }
+    .hdr { border-bottom: 2px solid #1B3B5A; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .hdr h1 { margin: 0; font-size: 20px; color: #1B3B5A; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; }
+    .section { margin-bottom: 14px; }
+    .section-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #1B3B5A; margin-bottom: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { background: #1B3B5A; color: #fff; padding: 7px 8px; border: 1px solid #1B3B5A; text-align: left; }
+    .sig { margin-top: 36px; text-align: right; font-weight: 700; color: #1B3B5A; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div>
+      <h1>${esc(brandTitle("Prescription"))}</h1>
+      <div style="font-size:12px;color:#475569;margin-top:2px;">Rx #${esc(rx.id)} &bull; Date: ${esc(rxDate)}</div>
+    </div>
+    <div style="text-align:right;font-size:12.5px;">
+      <strong>${esc(rx.doctor_name || rxPatient.doctor || "-")}</strong><br />
+      <span style="color:#475569;">${esc(rx.department || rxPatient.department || "")}</span>
+    </div>
+  </div>
+  <div class="meta-grid">
+    <div><strong>Patient:</strong> ${esc(rxPatient.name)}</div>
+    <div><strong>UHID:</strong> ${esc(rxPatient.uhid)}</div>
+    <div><strong>Age / Gender:</strong> ${esc(rxPatient.ageGender || "-")}</div>
+    <div><strong>Phone:</strong> ${esc(rxPatient.phone || "-")}</div>
+  </div>
+  ${vitalItems.length ? `<div class="section"><div class="section-title">Vitals</div><div>${vitalItems.join(" &nbsp;|&nbsp; ")}</div></div>` : ""}
+  ${rx.diagnosis ? `<div class="section"><div class="section-title">Diagnosis</div><div>${esc(rx.diagnosis)}</div></div>` : ""}
+  <div class="section">
+    <div class="section-title">Rx &mdash; Prescribed Medicines</div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:36px;text-align:center;">#</th>
+          <th>Medicine</th>
+          <th>Dosage</th>
+          <th>Frequency</th>
+          <th>Duration</th>
+          <th>Instructions</th>
+        </tr>
+      </thead>
+      <tbody>${medsRows}</tbody>
+    </table>
+  </div>
+  ${rx.lab_tests ? `<div class="section"><div class="section-title">Recommended Lab Tests</div><div>${esc(rx.lab_tests)}</div></div>` : ""}
+  ${rx.advice ? `<div class="section"><div class="section-title">Advice / Instructions</div><div>${esc(rx.advice)}</div></div>` : ""}
+  ${rx.follow_up_date ? `<div class="section"><div class="section-title">Follow-up Date</div><div>${esc(rx.follow_up_date)}</div></div>` : ""}
+  <div class="sig">${esc(rx.doctor_name || rxPatient.doctor || "Doctor")}<br /><span style="font-weight:400;font-size:11px;color:#475569;">Signature</span></div>
+</body>
+</html>`;
+    printViaIframe(html, "__hospai_rx_print_frame__");
+  };
 
   // Real doctor/department roster -- loaded from the actual Doctor Scheduling
   // data, never a hardcoded fake list, so "Add to Queue" only ever offers
@@ -709,12 +989,12 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
             <tr>
               <th style={{ width: "9%" }}>Token</th>
               <th style={{ width: "15%" }}>Patient Name</th>
-              <th style={{ width: "16%" }}>UHID</th>
+              <th style={{ width: "14%" }}>UHID</th>
               <th style={{ width: "12%" }}>Age / Gender</th>
               <th style={{ width: "16%" }}>Doctor</th>
               <th style={{ width: "13%" }}>Appointment Time</th>
               <th style={{ width: "11%" }}>Status</th>
-              <th style={{ width: "8%", textAlign: "center" }}>Actions</th>
+              <th style={{ width: "10%", textAlign: "center" }}>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -759,11 +1039,149 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
                     <span className="opq-age-gender">{patient.ageGender}</span>
                   </td>
 
-                  {/* Doctor & Department */}
+                  {/* Doctor & Department + Quick Info ('i') Menu */}
                   <td>
-                    <div className="opq-doctor-cell">
-                      <span className="opq-doctor-name">{patient.doctor}</span>
-                      <span className="opq-doctor-dept">{patient.department}</span>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                      <div className="opq-doctor-cell">
+                        <span className="opq-doctor-name">{patient.doctor}</span>
+                        <span className="opq-doctor-dept">{patient.department}</span>
+                      </div>
+
+                      <div className="opq-action-dropdown-wrap" style={{ position: "relative", display: "inline-flex" }}>
+                        <button
+                          type="button"
+                          aria-label={`More actions for ${patient.name}`}
+                          title="Choose Vitals or Prescription"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenStatusDropdownId(null);
+                            setOpenActionDropdownId(isActionDropdownOpen ? null : patient.id);
+                          }}
+                          style={{
+                            width: "26px",
+                            height: "26px",
+                            borderRadius: "9999px",
+                            border: isActionDropdownOpen ? "1.5px solid #0284c7" : "1.5px solid #cbd5e1",
+                            background: isActionDropdownOpen ? "#e0f2fe" : "#f8fafc",
+                            color: isActionDropdownOpen ? "#0369a1" : "#334155",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: "pointer",
+                            fontSize: "12.5px",
+                            fontWeight: 800,
+                            fontStyle: "italic",
+                            fontFamily: "Georgia, serif",
+                            padding: 0,
+                            flexShrink: 0,
+                          }}
+                        >
+                          i
+                        </button>
+
+                        {isActionDropdownOpen && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            style={{
+                              position: "absolute",
+                              top: "32px",
+                              left: 0,
+                              minWidth: "178px",
+                              background: "#ffffff",
+                              border: "1px solid #e2e8f0",
+                              borderRadius: "10px",
+                              boxShadow: "0 10px 25px rgba(15, 23, 42, 0.12)",
+                              padding: "6px",
+                              zIndex: 40,
+                              textAlign: "left",
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenVitalsModal(patient)}
+                              style={{
+                                width: "100%",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "10px",
+                                padding: "8px 10px",
+                                border: "none",
+                                background: "transparent",
+                                borderRadius: "7px",
+                                cursor: "pointer",
+                                fontSize: "13px",
+                                fontWeight: 600,
+                                color: "#0f172a",
+                                textAlign: "left",
+                              }}
+                              onMouseEnter={(e) => (e.currentTarget.style.background = "#f1f5f9")}
+                              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                            >
+                              <span
+                                style={{
+                                  width: "26px",
+                                  height: "26px",
+                                  borderRadius: "6px",
+                                  background: "#e0f2fe",
+                                  color: "#0284c7",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                                </svg>
+                              </span>
+                              <span>Vitals</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenPrescription(patient)}
+                              style={{
+                                width: "100%",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "10px",
+                                padding: "8px 10px",
+                                border: "none",
+                                background: "transparent",
+                                borderRadius: "7px",
+                                cursor: "pointer",
+                                fontSize: "13px",
+                                fontWeight: 600,
+                                color: "#0f172a",
+                                textAlign: "left",
+                              }}
+                              onMouseEnter={(e) => (e.currentTarget.style.background = "#f1f5f9")}
+                              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                            >
+                              <span
+                                style={{
+                                  width: "26px",
+                                  height: "26px",
+                                  borderRadius: "6px",
+                                  background: "#f1f5f9",
+                                  color: "#1B3B5A",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                  <polyline points="14 2 14 8 20 8" />
+                                  <line x1="16" y1="13" x2="8" y2="13" />
+                                  <line x1="16" y1="17" x2="8" y2="17" />
+                                </svg>
+                              </span>
+                              <span>Prescription</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </td>
 
@@ -884,8 +1302,6 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
                           <span>Done</span>
                         </span>
                       )}
-
-
                     </div>
                   </td>
                 </tr>
@@ -1208,6 +1624,344 @@ export default function OpQueuePage({ setNotice, onOpenPatient, scopedDoctor }: 
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Record Vitals Modal (opened from the 'i' action menu) */}
+      <Modal
+        open={!!vitalsPatient}
+        onClose={() => {
+          if (!savingVitals) setVitalsPatient(null);
+        }}
+        title={vitalsPatient ? `Record Vitals — ${vitalsPatient.name} (${vitalsPatient.uhid})` : "Record Vitals"}
+        className="ui-modal-wide"
+      >
+        {vitalsPatient && (
+          <div style={{ padding: "4px 2px" }}>
+            {loadingVitals ? (
+              <div style={{ fontSize: "12.5px", color: "#64748b", marginBottom: "14px" }}>
+                Loading latest vitals…
+              </div>
+            ) : latestVital ? (
+              <div
+                style={{
+                  background: "#f8fafc",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "8px",
+                  padding: "10px 14px",
+                  marginBottom: "16px",
+                  fontSize: "12.5px",
+                  color: "#334155",
+                }}
+              >
+                <div style={{ fontWeight: 700, color: "#0f172a", marginBottom: "4px" }}>
+                  Last Recorded Vitals
+                  {latestVital.recorded_at ? ` (${formatTimeIST(latestVital.recorded_at)})` : ""}
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
+                  {latestVital.bp && <span>BP: <strong>{latestVital.bp}</strong></span>}
+                  {latestVital.pulse != null && <span>Pulse: <strong>{latestVital.pulse} bpm</strong></span>}
+                  {latestVital.temperature != null && <span>Temp: <strong>{latestVital.temperature} °F</strong></span>}
+                  {latestVital.spo2 != null && <span>SpO2: <strong>{latestVital.spo2}%</strong></span>}
+                  {latestVital.respiratory_rate != null && <span>RR: <strong>{latestVital.respiratory_rate}/min</strong></span>}
+                  {latestVital.height != null && <span>Ht: <strong>{latestVital.height} cm</strong></span>}
+                  {latestVital.weight != null && <span>Wt: <strong>{latestVital.weight} kg</strong></span>}
+                  {latestVital.pain_score != null && <span>Pain: <strong>{latestVital.pain_score}/10</strong></span>}
+                  {latestVital.blood_sugar != null && <span>Glucose: <strong>{latestVital.blood_sugar} mg/dL</strong></span>}
+                </div>
+              </div>
+            ) : (
+              <div style={{ fontSize: "12.5px", color: "#64748b", marginBottom: "14px" }}>
+                No vitals recorded yet for this patient.
+              </div>
+            )}
+
+            <div className="resp-grid-3" style={{ gap: "14px" }}>
+              {[
+                { label: "BP", value: vitalsBp, set: (v: string) => setVitalsBp(v.replace(/[^0-9/]/g, "").slice(0, 7)), placeholder: "120/80" },
+                { label: "Pulse (bpm)", value: vitalsPulse, set: (v: string) => setVitalsPulse(v.replace(/\D/g, "").slice(0, 3)), placeholder: "72" },
+                { label: "Temp (°F)", value: vitalsTemp, set: (v: string) => setVitalsTemp(v.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "98.6" },
+                { label: "SpO2 (%)", value: vitalsSpo2, set: (v: string) => setVitalsSpo2(v.replace(/\D/g, "").slice(0, 3)), placeholder: "98" },
+                { label: "Resp. Rate", value: vitalsRespRate, set: (v: string) => setVitalsRespRate(v.replace(/\D/g, "").slice(0, 3)), placeholder: "/min" },
+                { label: "Height (cm)", value: vitalsHeight, set: (v: string) => setVitalsHeight(v.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "170" },
+                { label: "Weight (kg)", value: vitalsWeight, set: (v: string) => setVitalsWeight(v.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "65" },
+                { label: "Pain (0-10)", value: vitalsPainScore, set: (v: string) => setVitalsPainScore(clampPainScore(v)), placeholder: "0-10" },
+                { label: "Blood Glucose", value: vitalsBloodSugar, set: (v: string) => setVitalsBloodSugar(v.replace(/\D/g, "").slice(0, 4)), placeholder: "mg/dL" },
+              ].map((f) => (
+                <div key={f.label}>
+                  <label style={{ fontSize: "12px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "5px" }}>
+                    {f.label}
+                  </label>
+                  <input
+                    type="text"
+                    value={f.value}
+                    onChange={(e) => f.set(e.target.value)}
+                    placeholder={f.placeholder}
+                    className="pharmacy-rx-search-input"
+                    style={{ height: "40px", padding: "0 12px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box", fontSize: "13.5px" }}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div style={{ marginTop: "16px" }}>
+              <label style={{ fontSize: "12px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
+                Symptoms / Chief Complaint
+              </label>
+              <textarea
+                value={vitalsChiefComplaint}
+                onChange={(e) => setVitalsChiefComplaint(e.target.value)}
+                placeholder="Describe the patient's presenting symptoms / reason for visit"
+                rows={3}
+                className="pharmacy-rx-search-input"
+                style={{ padding: "10px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit", fontSize: "13.5px" }}
+              />
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "20px", paddingTop: "14px", borderTop: "1px solid #f1f5f9" }}>
+              <button
+                type="button"
+                className="opq-modal-cancel"
+                disabled={savingVitals}
+                onClick={() => setVitalsPatient(null)}
+                style={{ height: "38px", padding: "0 18px" }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingVitals}
+                onClick={() => void handleSaveVitals()}
+                style={{
+                  height: "38px",
+                  padding: "0 20px",
+                  borderRadius: "8px",
+                  border: "none",
+                  background: "#1B3B5A",
+                  color: "#ffffff",
+                  fontSize: "13.5px",
+                  fontWeight: 700,
+                  cursor: savingVitals ? "not-allowed" : "pointer",
+                }}
+              >
+                {savingVitals ? "Saving…" : "Save Vitals"}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Recent Prescription Modal (opened from the 'i' action menu) */}
+      <Modal
+        open={!!rxPatient}
+        onClose={() => setRxPatient(null)}
+        title={rxPatient ? `Recent Prescription — ${rxPatient.name} (${rxPatient.uhid})` : "Recent Prescription"}
+        className="ui-modal-wide"
+      >
+        {rxPatient && (() => {
+          const activeRx = rxList[selectedRxIndex] || null;
+          const meds: any[] = Array.isArray(activeRx?.medicines) ? activeRx.medicines : [];
+          return (
+            <div style={{ padding: "4px 2px" }}>
+              {loadingRx ? (
+                <div style={{ padding: "24px 0", textAlign: "center", color: "#64748b", fontSize: "13.5px" }}>
+                  Loading recent prescription…
+                </div>
+              ) : !activeRx ? (
+                <div style={{ padding: "24px 12px", textAlign: "center", color: "#64748b", fontSize: "13.5px" }}>
+                  No saved prescriptions found for <strong>{rxPatient.name}</strong> ({rxPatient.uhid}).
+                </div>
+              ) : (
+                <div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "10px",
+                      background: "#f8fafc",
+                      border: "1px solid #e2e8f0",
+                      borderRadius: "8px",
+                      padding: "10px 14px",
+                      marginBottom: "14px",
+                      fontSize: "13px",
+                      color: "#334155",
+                    }}
+                  >
+                    <div>
+                      <strong>Dr. {activeRx.doctor_name || rxPatient.doctor || "-"}</strong>
+                      {activeRx.department || rxPatient.department ? ` • ${activeRx.department || rxPatient.department}` : ""}
+                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+                        Rx #{activeRx.id}
+                        {activeRx.created_at
+                          ? ` • ${new Date(activeRx.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })} ${formatTimeIST(activeRx.created_at)}`
+                          : ""}
+                      </div>
+                    </div>
+
+                    {rxList.length > 1 && (
+                      <select
+                        value={selectedRxIndex}
+                        onChange={(e) => setSelectedRxIndex(Number(e.target.value))}
+                        style={{
+                          height: "34px",
+                          padding: "0 10px",
+                          borderRadius: "6px",
+                          border: "1px solid #cbd5e1",
+                          fontSize: "12.5px",
+                          background: "#ffffff",
+                          color: "#0f172a",
+                        }}
+                      >
+                        {rxList.map((r, idx) => (
+                          <option key={r.id || idx} value={idx}>
+                            {idx === 0 ? "Most Recent — " : ""}
+                            Rx #{r.id}
+                            {r.created_at
+                              ? ` (${new Date(r.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })})`
+                              : ""}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  {rxLatestVital && (
+                    <div style={{ fontSize: "12.5px", color: "#334155", background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: "8px", padding: "8px 12px", marginBottom: "14px", display: "flex", flexWrap: "wrap", gap: "12px" }}>
+                      <strong style={{ color: "#0369a1" }}>Vitals:</strong>
+                      {rxLatestVital.bp && <span>BP: <strong>{rxLatestVital.bp}</strong></span>}
+                      {rxLatestVital.pulse != null && <span>Pulse: <strong>{rxLatestVital.pulse} bpm</strong></span>}
+                      {rxLatestVital.temperature != null && <span>Temp: <strong>{rxLatestVital.temperature} °F</strong></span>}
+                      {rxLatestVital.spo2 != null && <span>SpO2: <strong>{rxLatestVital.spo2}%</strong></span>}
+                      {rxLatestVital.weight != null && <span>Wt: <strong>{rxLatestVital.weight} kg</strong></span>}
+                    </div>
+                  )}
+
+                  {activeRx.diagnosis && (
+                    <div style={{ marginBottom: "14px" }}>
+                      <div style={{ fontSize: "11.5px", fontWeight: 700, textTransform: "uppercase", color: "#64748b", marginBottom: "4px" }}>Diagnosis</div>
+                      <div style={{ fontSize: "13.5px", color: "#0f172a", fontWeight: 600 }}>{activeRx.diagnosis}</div>
+                    </div>
+                  )}
+
+                  <div style={{ marginBottom: "14px" }}>
+                    <div style={{ fontSize: "11.5px", fontWeight: 700, textTransform: "uppercase", color: "#64748b", marginBottom: "6px" }}>
+                      Prescribed Medicines ({meds.length})
+                    </div>
+                    <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: "8px" }}>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12.5px" }}>
+                        <thead>
+                          <tr style={{ background: "#f8fafc", color: "#334155", textAlign: "left" }}>
+                            <th style={{ padding: "8px 10px", borderBottom: "1px solid #e2e8f0" }}>Medicine</th>
+                            <th style={{ padding: "8px 10px", borderBottom: "1px solid #e2e8f0" }}>Dosage</th>
+                            <th style={{ padding: "8px 10px", borderBottom: "1px solid #e2e8f0" }}>Frequency</th>
+                            <th style={{ padding: "8px 10px", borderBottom: "1px solid #e2e8f0" }}>Duration</th>
+                            <th style={{ padding: "8px 10px", borderBottom: "1px solid #e2e8f0" }}>Instructions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {meds.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} style={{ padding: "12px", textAlign: "center", color: "#64748b" }}>
+                                No medicines recorded.
+                              </td>
+                            </tr>
+                          ) : (
+                            meds.map((m, idx) => (
+                              <tr key={m.id || idx} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                                <td style={{ padding: "8px 10px", fontWeight: 600, color: "#0f172a" }}>{m.medicine_name || "-"}</td>
+                                <td style={{ padding: "8px 10px", color: "#334155" }}>{m.dosage || "-"}</td>
+                                <td style={{ padding: "8px 10px", color: "#334155" }}>{m.frequency || m.freq_custom || "-"}</td>
+                                <td style={{ padding: "8px 10px", color: "#334155" }}>{m.duration || "-"}</td>
+                                <td style={{ padding: "8px 10px", color: "#475569" }}>{m.instructions || "-"}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {activeRx.lab_tests && (
+                    <div style={{ marginBottom: "12px", fontSize: "13px" }}>
+                      <strong style={{ color: "#334155" }}>Lab Tests: </strong>
+                      <span style={{ color: "#0f172a" }}>{activeRx.lab_tests}</span>
+                    </div>
+                  )}
+                  {activeRx.advice && (
+                    <div style={{ marginBottom: "12px", fontSize: "13px" }}>
+                      <strong style={{ color: "#334155" }}>Advice: </strong>
+                      <span style={{ color: "#0f172a" }}>{activeRx.advice}</span>
+                    </div>
+                  )}
+                  {activeRx.follow_up_date && (
+                    <div style={{ marginBottom: "6px", fontSize: "13px" }}>
+                      <strong style={{ color: "#334155" }}>Follow-up Date: </strong>
+                      <span style={{ color: "#0f172a" }}>{activeRx.follow_up_date}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginTop: "20px", paddingTop: "14px", borderTop: "1px solid #f1f5f9", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() => handleOpenInDoctorPrescription(rxPatient)}
+                  style={{
+                    height: "38px",
+                    padding: "0 16px",
+                    borderRadius: "8px",
+                    border: "1px solid #cbd5e1",
+                    background: "#f8fafc",
+                    color: "#0f172a",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Open in Doctor Prescription
+                </button>
+                <div style={{ display: "flex", gap: "10px" }}>
+                  <button
+                    type="button"
+                    className="opq-modal-cancel"
+                    onClick={() => setRxPatient(null)}
+                    style={{ height: "38px", padding: "0 18px" }}
+                  >
+                    Close
+                  </button>
+                  {activeRx && (
+                    <button
+                      type="button"
+                      onClick={handlePrintPrescription}
+                      style={{
+                        height: "38px",
+                        padding: "0 20px",
+                        borderRadius: "8px",
+                        border: "none",
+                        background: "#1B3B5A",
+                        color: "#ffffff",
+                        fontSize: "13.5px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "7px",
+                      }}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="6 9 6 2 18 2 18 9" />
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                        <rect x="6" y="14" width="12" height="8" />
+                      </svg>
+                      <span>Print Prescription</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </Modal>
     </div>
   );

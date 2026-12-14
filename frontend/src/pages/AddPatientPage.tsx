@@ -10,6 +10,7 @@ import { doctorsInDepartment, isDoctorUnavailable, useDoctorDirectory } from "..
 import { Modal } from "../components/ui";
 import { COUNTRY_CODE_RULES, parsePhoneInput, splitStoredPhone, toWhatsAppNumber, validateMobileByCountry } from "../lib/phone";
 import PhoneInput from "../components/PhoneInput";
+import { SALUTATIONS, formatNameWithSalutation, genderForSalutation, splitSalutation, type Salutation } from "../lib/salutation";
 
 const COUNTRY_OPTIONS = Object.values(COUNTRY_CODE_RULES).map((r) => r.label);
 
@@ -139,7 +140,9 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   const handleSelectExistingPatient = (patient: Patient) => {
     setExistingPatient(patient);
     setPatientId(patient.patient_id);
-    setFirstName(patient.name || "");
+    const parsedPatientName = splitSalutation(patient.name || "");
+    setSalutation(parsedPatientName.salutation);
+    setFirstName(parsedPatientName.name);
     setLastName(patient.last_name || "");
     setDob(patient.dob || "");
     if (patient.dob) {
@@ -147,7 +150,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
     } else {
       setAge(patient.age ? String(patient.age) : "");
     }
-    setGender(patient.gender || "");
+    setGender(patient.gender || genderForSalutation(parsedPatientName.salutation));
     setMaritalStatus(patient.marital_status || "");
     setPrimaryPhone(patient.phone || "");
     setAltPhone(patient.family_mobile || "");
@@ -191,6 +194,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   };
 
   // Personal information state
+  const [salutation, setSalutation] = useState<Salutation>("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [dob, setDob] = useState("");
@@ -277,12 +281,19 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
           if (item.id) setPrebookingRefId(item.id);
           const rawName = String(item.patient_name || "").trim();
           if (rawName) {
-            const parts = rawName.split(/\s+/);
+            const parsed = splitSalutation(rawName);
+            setSalutation(parsed.salutation);
+            const inferredGender = item.gender || genderForSalutation(parsed.salutation);
+            if (inferredGender) {
+              setGender(inferredGender);
+            }
+            const nameWithoutTitle = parsed.name;
+            const parts = nameWithoutTitle.split(/\s+/).filter(Boolean);
             if (parts.length > 1) {
               setFirstName(parts[0]);
               setLastName(parts.slice(1).join(" "));
             } else {
-              setFirstName(rawName);
+              setFirstName(nameWithoutTitle);
             }
           }
           if (item.phone) {
@@ -455,6 +466,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   };
 
   const resetPatientDetailsForm = () => {
+    setSalutation("");
     setFirstName("");
     setLastName("");
     setDob("");
@@ -549,14 +561,15 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
       fName = parts[0];
       lName = parts.slice(1).join(" ");
     }
-    const fullName = `${fName} ${lName}`.trim() || fName;
+    const storedFirstName = formatNameWithSalutation(salutation, fName);
+    const fullName = `${storedFirstName} ${lName}`.trim() || storedFirstName;
     const ageGender = `${age || "-"} / ${gender || "Not specified"}`;
     setRegistering(true);
 
     try {
       let createdPatientId = "";
       const payload: Record<string, unknown> = {
-        name: fName,
+        name: storedFirstName,
         last_name: lName,
         dob: dob || undefined,
         age: age ? parseInt(String(age), 10) : undefined,
@@ -784,7 +797,7 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
   // ==========================================
   const handleBookAppointment = async () => {
     let currentId = patientId;
-    let currentName = `${firstName.trim()} ${lastName.trim()}`.trim();
+    let currentName = `${formatNameWithSalutation(salutation, firstName)} ${lastName.trim()}`.trim();
     let currentPhone = primaryPhone.trim();
     let currentAge = age;
     let currentGender = gender;
@@ -2045,14 +2058,37 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
             <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
               Patient Name <span style={{ color: "#ef4444" }}>*</span>
             </label>
-            <input
-              type="text"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value.replace(/[^a-zA-Z\s]/g, ""))}
-              placeholder="Enter patient name"
-              className="pharmacy-rx-search-input"
-              style={{ height: "42px", padding: "0 14px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box" }}
-            />
+            <div style={{ display: "flex", gap: "8px" }}>
+              <select
+                aria-label="Title"
+                value={salutation}
+                onChange={(e) => {
+                  const next = e.target.value as Salutation;
+                  setSalutation(next);
+                  const mappedGender = genderForSalutation(next);
+                  if (mappedGender) {
+                    setGender(mappedGender);
+                  }
+                }}
+                className="pharmacy-rx-search-input"
+                style={{ width: "86px", flexShrink: 0, height: "42px", padding: "0 8px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#f8fafc", color: "#334155", fontWeight: 500, boxSizing: "border-box", cursor: "pointer" }}
+              >
+                <option value="">Title</option>
+                {SALUTATIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value.replace(/[^a-zA-Z\s]/g, ""))}
+                placeholder="Enter patient name"
+                className="pharmacy-rx-search-input"
+                style={{ flex: 1, minWidth: 0, height: "42px", padding: "0 14px", borderRadius: "8px", border: "1px solid #cbd5e1", boxSizing: "border-box" }}
+              />
+            </div>
           </div>
 
           <div>
@@ -2293,58 +2329,9 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
         </div>
         )}
 
-      </div>
-
-      {/* ======================================================== */}
-      {/* SECTION 3: Visit Specific Section (OP / IP / Emergency) */}
-      {/* ======================================================== */}
-
-      {(visitType === "OP" || visitType === "IP") && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "20px 28px", marginBottom: "24px" }}>
-          <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" }}>
-            Symptoms / Chief Complaint
-          </label>
-          <textarea
-            value={symptoms}
-            onChange={(e) => setSymptoms(e.target.value)}
-            placeholder="Describe the patient's presenting symptoms / reason for visit"
-            rows={3}
-            className="pharmacy-rx-search-input"
-            style={{ padding: "10px 14px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit", marginBottom: "18px" }}
-          />
-
-          <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "8px" }}>
-            Vitals (optional)
-          </label>
-          <div className="resp-grid-4">
-            {[
-              { label: "BP", value: vitalsBp, set: (v: string) => setVitalsBp(v.replace(/[^0-9/]/g, "").slice(0, 7)), placeholder: "120/80" },
-              { label: "Pulse (bpm)", value: vitalsPulse, set: (v: string) => setVitalsPulse(v.replace(/\D/g, "").slice(0, 3)), placeholder: "72" },
-              { label: "Temp (°F)", value: vitalsTemp, set: (v: string) => setVitalsTemp(v.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "98.6" },
-              { label: "SpO2 (%)", value: vitalsSpo2, set: (v: string) => setVitalsSpo2(v.replace(/\D/g, "").slice(0, 3)), placeholder: "98" },
-              { label: "Resp. Rate", value: vitalsRespRate, set: (v: string) => setVitalsRespRate(v.replace(/\D/g, "").slice(0, 3)), placeholder: "/min" },
-              { label: "Height (cm)", value: vitalsHeight, set: (v: string) => setVitalsHeight(v.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "170" },
-              { label: "Weight (kg)", value: vitalsWeight, set: (v: string) => setVitalsWeight(v.replace(/[^0-9.]/g, "").slice(0, 5)), placeholder: "65" },
-              { label: "Pain (0-10)", value: vitalsPainScore, set: (v: string) => setVitalsPainScore(clampPainScore(v)), placeholder: "0-10" },
-              { label: "Blood Glucose", value: vitalsBloodSugar, set: (v: string) => setVitalsBloodSugar(v.replace(/\D/g, "").slice(0, 4)), placeholder: "mg/dL" },
-            ].map((f) => (
-              <div key={f.label}>
-                <label style={{ fontSize: "11px", color: "#64748b", display: "block", marginBottom: "4px" }}>{f.label}</label>
-                <input
-                  type="text"
-                  value={f.value}
-                  onChange={(e) => f.set(e.target.value)}
-                  placeholder={f.placeholder}
-                  className="pharmacy-rx-search-input"
-                  style={{ height: "38px", padding: "0 10px", borderRadius: "8px", border: "1px solid #cbd5e1", width: "100%", boxSizing: "border-box", fontSize: "13px" }}
-                />
-              </div>
-            ))}
-          </div>
-
-          {/* Bottom Actions -- placed after Symptoms/Vitals so the submit
-              buttons come after the clinical fields, not before them. */}
-          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", borderTop: "1px solid #f1f5f9", paddingTop: "18px", marginTop: "18px" }}>
+        {/* Register Patient / Clear Actions */}
+        {(visitType === "OP" || visitType === "IP") && (
+          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", borderTop: "1px solid #f1f5f9", paddingTop: "18px", marginTop: "20px" }}>
             {patientId && (
               <span style={{ fontSize: "13px", color: "#0f766e", fontWeight: 700, marginRight: "auto" }}>
                 ✓ Patient registered with UHID: <strong>{patientId}</strong>. Proceed below to Step 3 to book appointment.
@@ -2413,8 +2400,13 @@ export default function AddPatientPage({ setNotice, onNavigate, onCreate }: Prop
               Clear
             </button>
           </div>
-        </div>
-      )}
+        )}
+
+      </div>
+
+      {/* ======================================================== */}
+      {/* SECTION 3: Visit Specific Section (OP / IP / Emergency) */}
+      {/* ======================================================== */}
 
       {/* FLOW A: Outpatient (OP) -> Doctor Consultation & Queue Appointment */}
       {visitType === "OP" && (

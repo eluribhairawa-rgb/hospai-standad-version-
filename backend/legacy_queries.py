@@ -1499,6 +1499,47 @@ def update_patient(db, patient_id, data, hospital_id=None):
                     """,
                     (new_provider, new_policy, patient_id, scoped_hospital_id),
                 )
+        # Keep cached patient_name in sync across every module table (appointments,
+        # invoices, prescriptions, vitals, diagnostics, pre-bookings, nursing, etc.).
+        if updated:
+            def _join_name(first, middle, last):
+                return " ".join(str(p).strip() for p in (first, middle, last) if p and str(p).strip())
+
+            old_full_name = _join_name(current.get("name"), current.get("middle_name"), current.get("last_name"))
+            new_full_name = _join_name(value("name"), value("middle_name"), value("last_name"))
+            if new_full_name and new_full_name != old_full_name:
+                cursor.execute(
+                    """
+                    SELECT c1.table_name
+                    FROM information_schema.columns c1
+                    JOIN information_schema.columns c2
+                      ON c1.table_name = c2.table_name AND c1.table_schema = c2.table_schema
+                    WHERE c1.table_schema = 'public'
+                      AND c1.column_name = 'patient_id'
+                      AND c2.column_name = 'patient_name'
+                    ORDER BY c1.table_name
+                    """
+                )
+                cached_tables = [r["table_name"] for r in cursor.fetchall()]
+                for tbl in cached_tables:
+                    cursor.execute(
+                        """
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'public' AND table_name = ? AND column_name = 'hospital_id'
+                        """,
+                        (tbl,),
+                    )
+                    if cursor.fetchone() is not None:
+                        cursor.execute(
+                            f"UPDATE {tbl} SET patient_name = ? WHERE patient_id = ? AND hospital_id = ?",
+                            (new_full_name, patient_id, scoped_hospital_id),
+                        )
+                    else:
+                        cursor.execute(
+                            f"UPDATE {tbl} SET patient_name = ? WHERE patient_id = ?",
+                            (new_full_name, patient_id),
+                        )
+
         conn.commit()
         return updated
 
@@ -2128,24 +2169,177 @@ def get_dashboard_analytics(db, days=14, include_employee=False, hospital_id=Non
 
 
 def delete_patient(db, patient_id, hospital_id=None):
-    """Delete patient and all associated admissions/documents"""
+    """Delete a patient and all associated clinical, billing, queue, and document data."""
     scoped_hospital_id = hospital_id or resolve_hospital_id(db)
     with get_connection(db) as conn:
         cursor = conn.cursor()
         cursor.execute(
-            "DELETE FROM documents WHERE patient_id = ? AND hospital_id = ?",
+            "SELECT patient_id FROM patients WHERE patient_id = ? AND hospital_id = ?",
             (patient_id, scoped_hospital_id),
         )
+        if not cursor.fetchone():
+            return False
+
+        # Find all tables in public schema and those with a patient_id column.
         cursor.execute(
-            "DELETE FROM admissions WHERE patient_id = ? AND hospital_id = ?",
-            (patient_id, scoped_hospital_id),
+            """
+            SELECT table_name
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+            """
         )
+        all_tables = {row["table_name"] for row in cursor.fetchall()}
+
+        cursor.execute(
+            """
+            SELECT table_name
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND column_name = 'patient_id'
+            ORDER BY table_name
+            """
+        )
+        patient_tables = {row["table_name"] for row in cursor.fetchall()}
+
+        def table_has_hospital_id(tbl):
+            cursor.execute(
+                """
+                SELECT 1
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = ? AND column_name = 'hospital_id'
+                """,
+                (tbl,),
+            )
+            return cursor.fetchone() is not None
+
+        def delete_from_table(tbl):
+            if tbl not in patient_tables:
+                return
+            if table_has_hospital_id(tbl):
+                cursor.execute(
+                    f"DELETE FROM {tbl} WHERE patient_id = ? AND hospital_id = ?",
+                    (patient_id, scoped_hospital_id),
+                )
+            else:
+                cursor.execute(f"DELETE FROM {tbl} WHERE patient_id = ?", (patient_id,))
+
+        # 1. Free any beds currently allocated to this patient (before removing bed_allocations).
+        if "beds" in all_tables and "bed_allocations" in patient_tables:
+            cursor.execute(
+                """
+                UPDATE beds
+                SET status = 'available'
+                WHERE id IN (
+                    SELECT bed_id FROM bed_allocations
+                    WHERE patient_id = ? AND bed_id IS NOT NULL
+                )
+                """,
+                (patient_id,),
+            )
+
+        # 2. Delete child rows referencing this patient's invoices (RESTRICT FKs).
+        if "invoices" in patient_tables:
+            for inv_child in (
+                "advance_allocations",
+                "receipt_invoice_allocations",
+                "invoice_versions",
+                "invoice_items",
+                "credit_notes",
+                "financial_ledger",
+                "refund_requests",
+            ):
+                if inv_child in all_tables:
+                    cursor.execute(
+                        f"DELETE FROM {inv_child} WHERE invoice_id IN (SELECT id FROM invoices WHERE patient_id = ?)",
+                        (patient_id,),
+                    )
+
+        # 3. Delete child rows referencing this patient's prescriptions.
+        if "prescriptions" in patient_tables:
+            for rx_child in ("prescription_medicines", "prescription_items"):
+                if rx_child in all_tables:
+                    cursor.execute(
+                        f"DELETE FROM {rx_child} WHERE prescription_id IN (SELECT id FROM prescriptions WHERE patient_id = ?)",
+                        (patient_id,),
+                    )
+
+        # 4. Delete child rows referencing patient_id in strict FK-safe order.
+        ordered_first = [
+            "refund_requests",
+            "credit_notes",
+            "financial_ledger",
+            "financial_receipts",
+            "patient_advances",
+            "invoice_items",
+            "invoices",
+            "document_module_links",
+            "document_notifications",
+            "documents",
+            "doctor_clinical_notes",
+            "doctor_patient_transfers",
+            "doctor_round_attachments",
+            "doctor_round_followups",
+            "doctor_round_instructions",
+            "doctor_round_investigations",
+            "doctor_round_medications",
+            "doctor_round_procedures",
+            "doctor_rounds",
+            "discharge_summaries",
+            "discharge_preparations",
+            "diag_orders",
+            "diagnostics",
+            "prescriptions",
+            "pharmacy_dispense",
+            "pharmacy_sales",
+            "ward_indents",
+            "emar_records",
+            "medication_schedules",
+            "nurse_medication_administration",
+            "nursing_care_logs",
+            "nursing_tasks",
+            "observation_notes",
+            "icu_monitoring",
+            "ot_surgeries",
+            "bed_allocations",
+            "admission_consumption",
+            "patient_assignments",
+            "patient_movements",
+            "patient_vitals",
+            "patient_consents",
+            "patient_journey_events",
+            "patient_workflows",
+            "workflow_records",
+            "reach_survey_responses",
+            "reach_survey_requests",
+            "reach_whatsapp_messages",
+            "insurance_status_history",
+            "insurance_verifications",
+            "insurance_claims",
+            "certificates",
+            "incident_reports",
+            "shift_handovers",
+            "pre_bookings",
+            "appointments",
+            "encounters",
+            "admissions",
+        ]
+        handled = {"patients"}
+        for tbl in ordered_first:
+            if tbl in patient_tables:
+                delete_from_table(tbl)
+                handled.add(tbl)
+
+        # Catch any remaining tables with a patient_id column.
+        for tbl in sorted(patient_tables - handled):
+            delete_from_table(tbl)
+
+        # 5. Finally delete the patient row itself.
         cursor.execute(
             "DELETE FROM patients WHERE patient_id = ? AND hospital_id = ?",
             (patient_id, scoped_hospital_id),
         )
+        deleted = cursor.rowcount > 0
         conn.commit()
-        return cursor.rowcount > 0
+        return deleted
 
 
 # ==================== Employee management ====================
@@ -2249,6 +2443,47 @@ def update_employee(db, employee_id, data, hospital_id=None):
                 "UPDATE users SET doctor_name=? WHERE employee_id=? AND hospital_id=?",
                 (linked_doctor_name(data.get("job_role"), data.get("doctor_name")), employee_id, scoped_hospital_id),
             )
+        # Keep cached patient_name in sync across every module table (appointments,
+        # invoices, prescriptions, vitals, diagnostics, pre-bookings, nursing, etc.).
+        if updated:
+            def _join_name(first, middle, last):
+                return " ".join(str(p).strip() for p in (first, middle, last) if p and str(p).strip())
+
+            old_full_name = _join_name(current.get("name"), current.get("middle_name"), current.get("last_name"))
+            new_full_name = _join_name(value("name"), value("middle_name"), value("last_name"))
+            if new_full_name and new_full_name != old_full_name:
+                cursor.execute(
+                    """
+                    SELECT c1.table_name
+                    FROM information_schema.columns c1
+                    JOIN information_schema.columns c2
+                      ON c1.table_name = c2.table_name AND c1.table_schema = c2.table_schema
+                    WHERE c1.table_schema = 'public'
+                      AND c1.column_name = 'patient_id'
+                      AND c2.column_name = 'patient_name'
+                    ORDER BY c1.table_name
+                    """
+                )
+                cached_tables = [r["table_name"] for r in cursor.fetchall()]
+                for tbl in cached_tables:
+                    cursor.execute(
+                        """
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'public' AND table_name = ? AND column_name = 'hospital_id'
+                        """,
+                        (tbl,),
+                    )
+                    if cursor.fetchone() is not None:
+                        cursor.execute(
+                            f"UPDATE {tbl} SET patient_name = ? WHERE patient_id = ? AND hospital_id = ?",
+                            (new_full_name, patient_id, scoped_hospital_id),
+                        )
+                    else:
+                        cursor.execute(
+                            f"UPDATE {tbl} SET patient_name = ? WHERE patient_id = ?",
+                            (new_full_name, patient_id),
+                        )
+
         conn.commit()
         return updated
 
@@ -4887,6 +5122,47 @@ def update_invoice(db, invoice_id, data):
                 """,
                 (paid_amount, due_amount, payment_status, total_amount, existing["invoice_no"]),
             )
+        # Keep cached patient_name in sync across every module table (appointments,
+        # invoices, prescriptions, vitals, diagnostics, pre-bookings, nursing, etc.).
+        if updated:
+            def _join_name(first, middle, last):
+                return " ".join(str(p).strip() for p in (first, middle, last) if p and str(p).strip())
+
+            old_full_name = _join_name(current.get("name"), current.get("middle_name"), current.get("last_name"))
+            new_full_name = _join_name(value("name"), value("middle_name"), value("last_name"))
+            if new_full_name and new_full_name != old_full_name:
+                cursor.execute(
+                    """
+                    SELECT c1.table_name
+                    FROM information_schema.columns c1
+                    JOIN information_schema.columns c2
+                      ON c1.table_name = c2.table_name AND c1.table_schema = c2.table_schema
+                    WHERE c1.table_schema = 'public'
+                      AND c1.column_name = 'patient_id'
+                      AND c2.column_name = 'patient_name'
+                    ORDER BY c1.table_name
+                    """
+                )
+                cached_tables = [r["table_name"] for r in cursor.fetchall()]
+                for tbl in cached_tables:
+                    cursor.execute(
+                        """
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'public' AND table_name = ? AND column_name = 'hospital_id'
+                        """,
+                        (tbl,),
+                    )
+                    if cursor.fetchone() is not None:
+                        cursor.execute(
+                            f"UPDATE {tbl} SET patient_name = ? WHERE patient_id = ? AND hospital_id = ?",
+                            (new_full_name, patient_id, scoped_hospital_id),
+                        )
+                    else:
+                        cursor.execute(
+                            f"UPDATE {tbl} SET patient_name = ? WHERE patient_id = ?",
+                            (new_full_name, patient_id),
+                        )
+
         conn.commit()
         return updated
 
@@ -5154,6 +5430,47 @@ def update_insurance_claim(db, claim_id, data):
         inv_id = data.get("invoice_id", existing["invoice_id"])
         if updated and inv_id and str(new_status or "").lower() == "paid":
             deduct_deferred_insurance_stock(cursor, inv_id, data.get("_actor"))
+        # Keep cached patient_name in sync across every module table (appointments,
+        # invoices, prescriptions, vitals, diagnostics, pre-bookings, nursing, etc.).
+        if updated:
+            def _join_name(first, middle, last):
+                return " ".join(str(p).strip() for p in (first, middle, last) if p and str(p).strip())
+
+            old_full_name = _join_name(current.get("name"), current.get("middle_name"), current.get("last_name"))
+            new_full_name = _join_name(value("name"), value("middle_name"), value("last_name"))
+            if new_full_name and new_full_name != old_full_name:
+                cursor.execute(
+                    """
+                    SELECT c1.table_name
+                    FROM information_schema.columns c1
+                    JOIN information_schema.columns c2
+                      ON c1.table_name = c2.table_name AND c1.table_schema = c2.table_schema
+                    WHERE c1.table_schema = 'public'
+                      AND c1.column_name = 'patient_id'
+                      AND c2.column_name = 'patient_name'
+                    ORDER BY c1.table_name
+                    """
+                )
+                cached_tables = [r["table_name"] for r in cursor.fetchall()]
+                for tbl in cached_tables:
+                    cursor.execute(
+                        """
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'public' AND table_name = ? AND column_name = 'hospital_id'
+                        """,
+                        (tbl,),
+                    )
+                    if cursor.fetchone() is not None:
+                        cursor.execute(
+                            f"UPDATE {tbl} SET patient_name = ? WHERE patient_id = ? AND hospital_id = ?",
+                            (new_full_name, patient_id, scoped_hospital_id),
+                        )
+                    else:
+                        cursor.execute(
+                            f"UPDATE {tbl} SET patient_name = ? WHERE patient_id = ?",
+                            (new_full_name, patient_id),
+                        )
+
         conn.commit()
         return updated
 

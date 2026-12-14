@@ -105,12 +105,30 @@ def patient_vitals_list(patient_id: str, admission_id: int | None = None, db: Se
 @router.post("/patients/{patient_id}/vitals")
 def patient_vitals_create(patient_id: str, request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
                            user: dict = Depends(require_permissions("patients.write"))):
-    try:
-        vital_id = lq.record_vitals(db, patient_id, payload, user.get("username"),
-                                     encounter_id=payload.get("encounter_id"), admission_id=payload.get("admission_id"))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    log_audit_event(db, user, client_ip(request), "create", "patient_vitals", str(vital_id), {"patient_id": patient_id})
+    vital_fields = ("bp", "pulse", "temperature", "spo2", "respiratory_rate", "height", "weight", "pain_score", "blood_sugar")
+    has_vital = any(payload.get(k) not in (None, "", "null") for k in vital_fields)
+    symptoms_text = payload.get("symptoms")
+    if symptoms_text is None:
+        symptoms_text = payload.get("chief_complaint")
+    clean_symptoms = str(symptoms_text).strip() if symptoms_text is not None else ""
+
+    vital_id = None
+    if has_vital or not clean_symptoms:
+        try:
+            vital_id = lq.record_vitals(db, patient_id, payload, user.get("username"),
+                                         encounter_id=payload.get("encounter_id"), admission_id=payload.get("admission_id"))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    if clean_symptoms:
+        from sqlalchemy import text as sa_text
+        db.execute(
+            sa_text("UPDATE patients SET symptoms = :s WHERE patient_id = :pid"),
+            {"s": clean_symptoms, "pid": patient_id},
+        )
+        db.commit()
+
+    log_audit_event(db, user, client_ip(request), "create", "patient_vitals", str(vital_id or patient_id), {"patient_id": patient_id, "symptoms_updated": bool(clean_symptoms)})
     return {"status": "ok", "vital_id": vital_id}
 
 

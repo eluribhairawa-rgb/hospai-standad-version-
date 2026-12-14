@@ -5,6 +5,7 @@ import type { Notice } from "../../types";
 import { Button, Modal } from "../../components/ui";
 import { printViaIframe } from "../../lib/printViaIframe";
 import { buildPrintDocumentHtml } from "../../lib/printTemplates";
+import { brandTitle, escapeBrandText } from "../../lib/branding";
 import { splitStoredPhone, toWhatsAppNumber } from "../../lib/phone";
 import "./billingTheme.css";
 import DateCalendarPicker from "../../components/DateCalendarPicker";
@@ -99,19 +100,23 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
         setPatientData(res);
         localStorage.removeItem("selected_billing_patient");
 
-        // Automatically select unpaid bills
-        const unpaid = (res.bills || []).filter((b: any) => Number(b.due_amount ?? b.balance ?? 0) > 0);
+        // Select ALL bills (paid & unpaid) by default so staff can print all together
+        // or uncheck any bill; payment totals still only count unpaid bills.
+        const allLoadedBills = res.bills || [];
         const sel: Record<number, boolean> = {};
-        unpaid.forEach((b: any) => {
+        allLoadedBills.forEach((b: any) => {
           const bId = Number(b.id ?? b.invoice_id);
           sel[bId] = true;
         });
         setSelectedBills(sel);
 
+        const unpaid = allLoadedBills.filter((b: any) => Number(b.due_amount ?? b.balance ?? 0) > 0);
         const totalDue = unpaid.reduce((sum: number, b: any) => sum + Number(b.due_amount ?? b.balance ?? 0), 0);
         setAmountReceived(String(totalDue));
         if (unpaid.length > 0) {
           setExpandedBillId(Number(unpaid[0].id ?? unpaid[0].invoice_id));
+        } else if (allLoadedBills.length > 0) {
+          setExpandedBillId(Number(allLoadedBills[0].id ?? allLoadedBills[0].invoice_id));
         }
       } else {
         setError(`No billing records found for "${searchKey}".`);
@@ -168,27 +173,155 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
   };
 
   const toggleSelectAll = () => {
-    const allSelected = unpaidBills.length > 0 && unpaidBills.every((b: any) => selectedBills[Number(b.id ?? b.invoice_id)]);
-    if (allSelected) {
-      setSelectedBills({});
-      setAmountReceived("0");
-    } else {
-      const sel: Record<number, boolean> = {};
-      let sum = 0;
-      unpaidBills.forEach((b: any) => {
+    const allVisibleSelected =
+      displayedBills.length > 0 && displayedBills.every((b: any) => selectedBills[Number(b.id ?? b.invoice_id)]);
+    setSelectedBills((prev) => {
+      const updated = { ...prev };
+      displayedBills.forEach((b: any) => {
         const bId = Number(b.id ?? b.invoice_id);
-        sel[bId] = true;
-        sum += Number(b.due_amount ?? b.balance ?? 0);
+        updated[bId] = !allVisibleSelected;
       });
-      setSelectedBills(sel);
-      setAmountReceived(String(sum));
-    }
+      const nextDue = unpaidBills
+        .filter((b: any) => updated[Number(b.id ?? b.invoice_id)])
+        .reduce((sum: number, b: any) => sum + Number(b.due_amount ?? b.balance ?? 0), 0);
+      setAmountReceived(String(nextDue));
+      return updated;
+    });
   };
 
-  const selectedCount = Object.values(selectedBills).filter(Boolean).length;
+  const selectedBillsToPrint = displayedBills.filter((b: any) => selectedBills[Number(b.id ?? b.invoice_id)]);
+  const selectedPrintCount = selectedBillsToPrint.length;
+  const selectedCount = unpaidBills.filter((b: any) => selectedBills[Number(b.id ?? b.invoice_id)]).length;
   const selectedTotal = unpaidBills
     .filter((b: any) => selectedBills[Number(b.id ?? b.invoice_id)])
     .reduce((sum: number, b: any) => sum + Number(b.due_amount ?? b.balance ?? 0), 0);
+
+  const getBillServiceLabel = (b: any) =>
+    b.service_label ||
+    b.service_desc ||
+    (Array.isArray(b.items) && b.items.length > 0
+      ? b.items.map((it: any) => it.name).filter(Boolean).join(", ")
+      : "") ||
+    (String(b.module || "").toUpperCase() === "OP" ? "Consultation" : `${b.module || "General"} Service`);
+
+  const handlePrintBills = (billsToPrint: any[]) => {
+    if (!patientData?.patient || !billsToPrint.length) {
+      setNotice({ type: "warning", message: "Please select at least one bill to print." });
+      return;
+    }
+    const p = patientData.patient;
+    const esc = (v: unknown) => escapeBrandText(String(v ?? ""));
+    const fullName = [p.name, p.middle_name, p.last_name].filter(Boolean).join(" ") || p.patient_id;
+    const printDate = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+
+    let grandTotal = 0;
+    let grandPaid = 0;
+    let grandDue = 0;
+
+    const billSections = billsToPrint
+      .map((b: any) => {
+        const bTotal = Number(b.total_amount ?? b.net_bill ?? 0);
+        const bPaid = Number(b.paid_amount ?? b.applied ?? 0);
+        const bDue = Number(b.due_amount ?? b.balance ?? 0);
+        grandTotal += bTotal;
+        grandPaid += bPaid;
+        grandDue += bDue;
+        const statusText = bDue <= 0 ? "PAID" : "DUE";
+        const statusColor = bDue <= 0 ? "#166534" : "#b45309";
+        const statusBg = bDue <= 0 ? "#dcfce7" : "#fef3c7";
+        const modUpper = String(b.module || "SERVICE").trim().toUpperCase();
+        const sectionHeading =
+          modUpper === "PHARMACY"
+            ? "Pharmacy Medicines"
+            : modUpper === "LAB" || modUpper === "DIAGNOSTICS" || modUpper === "RADIOLOGY"
+            ? "Lab Tests"
+            : modUpper === "OP" || modUpper === "OPD" || modUpper === "CONSULTATION"
+            ? "Consultation"
+            : modUpper === "IP" || modUpper === "IPD"
+            ? "Inpatient Care"
+            : `${b.module || "Service"}`;
+        const title = getBillServiceLabel(b);
+        const items: any[] = Array.isArray(b.items) && b.items.length > 0
+          ? b.items
+          : [{ name: title, quantity: 1, amount: bTotal }];
+
+        const rows = items
+          .map(
+            (it, idx) => `
+              <tr>
+                <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:center;">${idx + 1}</td>
+                <td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:600;">${esc(it.name || sectionHeading)}</td>
+                <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:center;">${esc(it.quantity ?? 1)}</td>
+                <td style="padding:7px 8px;border:1px solid #cbd5e1;text-align:right;font-weight:600;">₹${fmt(Number(it.amount ?? it.unit_price ?? 0))}</td>
+              </tr>`
+          )
+          .join("");
+
+        return `
+          <div style="margin-bottom:16px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;">
+            <div style="background:#ffffff;padding:7px 12px;border-bottom:1px solid #cbd5e1;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <strong style="color:#0f172a;font-size:12.5px;">${esc(sectionHeading)}</strong>
+                ${b.date ? `<span style="color:#475569;font-size:11px;margin-left:8px;">${esc(b.date)}</span>` : ""}
+              </div>
+              <span style="font-size:10.5px;font-weight:700;padding:2px 6px;color:${statusColor};background:transparent;border:1px solid ${statusColor};border-radius:4px;">${statusText}</span>
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+              <thead>
+                <tr style="background:#ffffff;color:#0f172a;">
+                  <th style="width:36px;padding:7px 8px;text-align:center;font-weight:700;color:#0f172a;border:1px solid #cbd5e1;">#</th>
+                  <th style="padding:7px 8px;text-align:left;font-weight:700;color:#0f172a;border:1px solid #cbd5e1;">Service / Item</th>
+                  <th style="width:65px;padding:7px 8px;text-align:center;font-weight:700;color:#0f172a;border:1px solid #cbd5e1;">Qty</th>
+                  <th style="width:110px;padding:7px 8px;text-align:right;font-weight:700;color:#0f172a;border:1px solid #cbd5e1;">Amount</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+              <tfoot>
+                <tr style="background:#ffffff;">
+                  <td colspan="3" style="padding:6px 8px;text-align:right;font-weight:600;border-top:1px solid #cbd5e1;color:#0f172a;">Subtotal / Paid / Balance:</td>
+                  <td style="padding:6px 8px;text-align:right;font-weight:700;border-top:1px solid #cbd5e1;color:#0f172a;">₹${fmt(bTotal)} / ₹${fmt(bPaid)} / ₹${fmt(bDue)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>`;
+      })
+      .join("");
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Patient Bill - ${esc(fullName)}</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 16px 20px; font-size: 12.5px; line-height: 1.45; background: #ffffff; }
+    .hospai-shared-report-row { display: none !important; }
+    .hospai-shared-header-divider { margin-bottom: 10px !important; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; }
+    .totals { margin-top: 12px; margin-left: auto; width: 280px; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; font-size: 13px; background: #ffffff; }
+    .totals div { display: flex; justify-content: space-between; padding: 7px 12px; border-bottom: 1px solid #e2e8f0; color: #0f172a; }
+    .totals div:last-child { border-bottom: none; border-top: 1.5px solid #0f172a; background: #ffffff; color: #0f172a; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <div class="meta">
+    <div><strong>Patient:</strong> ${esc(fullName)}</div>
+    <div><strong>UHID:</strong> ${esc(p.patient_id)}</div>
+    <div><strong>Age / Gender:</strong> ${esc([p.age ? `${p.age} yrs` : "", p.gender || ""].filter(Boolean).join(", ") || "-")}</div>
+    <div><strong>Phone:</strong> ${esc(p.phone || "-")}</div>
+    <div><strong>Date:</strong> ${esc(printDate)}</div>
+    <div><strong>Bills Included:</strong> ${billsToPrint.length}</div>
+  </div>
+  ${billSections}
+  <div class="totals">
+    <div><span>Total Bill</span><strong>₹${fmt(grandTotal)}</strong></div>
+    <div><span>Total Paid</span><strong style="color:#16a34a;">₹${fmt(grandPaid)}</strong></div>
+    <div><span>Balance Due</span><strong>₹${fmt(grandDue)}</strong></div>
+  </div>
+</body>
+</html>`;
+
+    printViaIframe(html, "__hospai_bills_print_frame__");
+  };
 
   // Settlement submission
   const handleRecordPayment = async () => {
@@ -519,8 +652,40 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
         {/* Left Column: Bills for this visit & Expanded Bill Details */}
         <div className="billing-left-col">
           <div className="billing-card">
-            <div className="billing-card-header" style={{ paddingBottom: 0 }}>
+            <div className="billing-card-header" style={{ paddingBottom: 0, display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
               <h2 className="billing-card-title">Bills for this visit</h2>
+              {displayedBills.length > 0 && (
+                <button
+                  type="button"
+                  disabled={selectedPrintCount === 0}
+                  onClick={() => handlePrintBills(selectedBillsToPrint)}
+                  style={{
+                    height: "34px",
+                    padding: "0 14px",
+                    borderRadius: "7px",
+                    border: "none",
+                    background: selectedPrintCount === 0 ? "#cbd5e1" : "#1B3B5A",
+                    color: "#ffffff",
+                    fontSize: "12.5px",
+                    fontWeight: 700,
+                    cursor: selectedPrintCount === 0 ? "not-allowed" : "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                  }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="6 9 6 2 18 2 18 9" />
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                    <rect x="6" y="14" width="12" height="8" />
+                  </svg>
+                  <span>
+                    {selectedPrintCount === displayedBills.length && displayedBills.length > 1
+                      ? `Print All (${selectedPrintCount})`
+                      : `Print Selected (${selectedPrintCount})`}
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Tabs */}
@@ -576,19 +741,19 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                   <thead>
                     <tr>
                       <th style={{ width: "40px" }}>
-                        {activeTab === "unpaid" && (
-                          <input
-                            type="checkbox"
-                            checked={unpaidBills.length > 0 && unpaidBills.every((b: any) => selectedBills[b.id])}
-                            onChange={toggleSelectAll}
-                            style={{ cursor: "pointer", width: "16px", height: "16px" }}
-                          />
-                        )}
+                        <input
+                          type="checkbox"
+                          title="Select / deselect all bills"
+                          checked={displayedBills.length > 0 && displayedBills.every((b: any) => selectedBills[Number(b.id ?? b.invoice_id)])}
+                          onChange={toggleSelectAll}
+                          style={{ cursor: "pointer", width: "16px", height: "16px", accentColor: "#1B3B5A" }}
+                        />
                       </th>
                       <th>Bill / Service</th>
                       <th>Net bill</th>
                       <th>Applied</th>
                       <th>Balance</th>
+                      <th style={{ width: "68px", textAlign: "right" }}>Print</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -606,27 +771,48 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                           style={{ cursor: "pointer" }}
                         >
                           <td onClick={(e) => e.stopPropagation()}>
-                            {bDue > 0 ? (
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={() => toggleSelectBill(bId)}
-                                style={{ cursor: "pointer", width: "16px", height: "16px", accentColor: "#0d9488" }}
-                              />
-                            ) : (
-                              <span style={{ color: "#10b981", fontSize: "0.85rem" }}>✓</span>
-                            )}
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleSelectBill(bId)}
+                              style={{ cursor: "pointer", width: "16px", height: "16px", accentColor: bDue > 0 ? "#0d9488" : "#1B3B5A" }}
+                            />
                           </td>
                           <td>
-                            <div style={{ fontWeight: 600, color: "#0f172a" }}>{b.invoice_no}</div>
+                            <div style={{ fontWeight: 600, color: "#0f172a" }}>
+                              {getBillServiceLabel(b)}
+                            </div>
                             <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
-                              {b.module || "General"} · {b.payment_status?.toUpperCase() || "OP"}
+                              {b.module || "General"} ·{" "}
+                              <span style={{ color: bDue <= 0 ? "#16a34a" : "#b45309", fontWeight: 600 }}>
+                                {b.payment_status?.toUpperCase() || (bDue <= 0 ? "PAID" : "DUE")}
+                              </span>
                             </div>
                           </td>
                           <td style={{ fontWeight: 600 }}>₹{fmt(bTotal)}</td>
                           <td style={{ color: "#64748b" }}>₹{fmt(bPaid)}</td>
                           <td style={{ fontWeight: 700, color: bDue > 0 ? "#0f172a" : "#10b981" }}>
                             ₹{fmt(bDue)}
+                          </td>
+                          <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              title={`Print ${getBillServiceLabel(b)}`}
+                              onClick={() => handlePrintBills([b])}
+                              style={{
+                                height: "28px",
+                                padding: "0 9px",
+                                borderRadius: "6px",
+                                border: "1px solid #cbd5e1",
+                                background: "#ffffff",
+                                color: "#1B3B5A",
+                                fontSize: "11.5px",
+                                fontWeight: 600,
+                                cursor: "pointer",
+                              }}
+                            >
+                              Print
+                            </button>
                           </td>
                         </tr>
                       );
@@ -652,7 +838,7 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
             <div className="billing-card">
               <div className="billing-card-header">
                 <h3 className="billing-card-title">
-                  {expandedBill.module} bill details ({expandedBill.invoice_no})
+                  {expandedBill.service_label || expandedBill.service_desc || (String(expandedBill.module || "").toUpperCase() === "OP" ? "Consultation" : `${expandedBill.module || "Service"} Bill`)} — Details
                 </h3>
                 <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
                   <span
@@ -680,18 +866,43 @@ export default function PatientBillsPaymentsPage({ setNotice, onNavigate, select
                     </tr>
                   </thead>
                   <tbody>
-                    <tr>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>
-                          {expandedBill.module === "Pharmacy" ? "Prescribed Medicines & Supplies" : `${expandedBill.module} Clinical Service`}
-                        </div>
-                        <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
-                          Attending: {expandedBill.doctor_name || "Hospital Staff"}
-                        </div>
-                      </td>
-                      <td>1</td>
-                      <td style={{ textAlign: "right", fontWeight: 700 }}>₹{fmt(expandedBill.total_amount)}</td>
-                    </tr>
+                    {Array.isArray(expandedBill.items) && expandedBill.items.length > 0 ? (
+                      expandedBill.items.map((item: any, idx: number) => (
+                        <tr key={`${expandedBill.id}-item-${idx}`}>
+                          <td>
+                            <div style={{ fontWeight: 600, color: "#0f172a" }}>
+                              {item.name || (String(expandedBill.module || "").toUpperCase() === "PHARMACY" ? "Medicine" : String(expandedBill.module || "").toUpperCase() === "OP" ? "Consultation" : `${expandedBill.module || "Service"}`)}
+                            </div>
+                            {idx === 0 && expandedBill.doctor_name && (
+                              <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                                Attending: {expandedBill.doctor_name}
+                              </div>
+                            )}
+                          </td>
+                          <td>{item.quantity ?? 1}</td>
+                          <td style={{ textAlign: "right", fontWeight: 700 }}>₹{fmt(Number(item.amount ?? item.unit_price ?? 0))}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>
+                            {String(expandedBill.module || "").toUpperCase() === "PHARMACY"
+                              ? "Medicines"
+                              : String(expandedBill.module || "").toUpperCase() === "OP"
+                              ? "Consultation"
+                              : `${expandedBill.module || "General"} Service`}
+                          </div>
+                          {expandedBill.doctor_name && (
+                            <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                              Attending: {expandedBill.doctor_name}
+                            </div>
+                          )}
+                        </td>
+                        <td>1</td>
+                        <td style={{ textAlign: "right", fontWeight: 700 }}>₹{fmt(expandedBill.total_amount)}</td>
+                      </tr>
+                    )}
                     {expandedBill.paid_amount > 0 && (
                       <tr style={{ background: "#f8fafc" }}>
                         <td colSpan={2} style={{ textAlign: "right", color: "#64748b" }}>Previously Applied:</td>

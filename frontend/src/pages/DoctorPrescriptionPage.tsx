@@ -1239,6 +1239,47 @@ export default function DoctorPrescriptionPage({ setNotice, onOpenPatient, onNav
     }
   };
 
+  // Auto-open patient when navigated from OP Queue Management's 'i' -> Prescription action
+  useEffect(() => {
+    let raw: string | null = null;
+    try {
+      raw = sessionStorage.getItem("hospai_open_rx_patient");
+    } catch {
+      return;
+    }
+    if (!raw) return;
+    let payload: { uhid?: string; name?: string; appointmentId?: number; token?: string; doctor?: string; department?: string } | null = null;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      sessionStorage.removeItem("hospai_open_rx_patient");
+      return;
+    }
+    if (!payload?.uhid && !payload?.appointmentId) {
+      sessionStorage.removeItem("hospai_open_rx_patient");
+      return;
+    }
+    const match = queue.find(
+      (q) =>
+        (payload!.appointmentId && q.appointmentId === payload!.appointmentId) ||
+        (payload!.uhid && q.uhid && q.uhid.toLowerCase() === payload!.uhid.toLowerCase())
+    );
+    if (match) {
+      sessionStorage.removeItem("hospai_open_rx_patient");
+      void handleSelectPatient(match);
+    } else if (queue.length > 0 && payload.uhid) {
+      sessionStorage.removeItem("hospai_open_rx_patient");
+      setPatientUhid(payload.uhid);
+      if (payload.name) setPatientName(payload.name);
+      if (payload.doctor && payload.doctor !== "-") setDoctorName(payload.doctor);
+      if (payload.department && payload.department !== "-") setDepartment(payload.department);
+      if (payload.appointmentId) setAppointmentId(payload.appointmentId);
+      if (payload.token) setAppointmentToken(payload.token);
+      void loadPatientLatestVitals(payload.uhid);
+      void fetchPatientPreviousPrescriptions(payload.uhid);
+    }
+  }, [queue]);
+
   // Medicine management
   const handleAddMedicine = () => {
     const newMed: MedicineItem = {

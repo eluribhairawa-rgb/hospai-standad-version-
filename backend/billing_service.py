@@ -2106,27 +2106,101 @@ def get_patient_bills_and_history(db: Session, patient_id_or_q: str):
             paid = to_decimal(inv.get("paid_amount"))
             due = to_decimal(inv.get("due_amount"))
 
-            # Fetch line items if pharmacy or lab
+            # Fetch line items for every module so the UI can display real service/medicine/test names instead of invoice numbers.
+            mod = str(inv.get("module") or "OP").strip().upper()
             items = []
-            if inv.get("module") == "PHARMACY":
+            if mod == "PHARMACY":
                 cursor.execute(
-                    "SELECT medicine_name as name, quantity, amount FROM pharmacy_sales WHERE invoice_id = ?",
+                    "SELECT medicine_name as name, quantity, unit_price, amount FROM pharmacy_sales WHERE invoice_id = ? ORDER BY id ASC",
                     (inv_id,)
                 )
-                items = [dict(r) for r in cursor.fetchall()]
-            elif inv.get("module") in ("LAB", "DIAGNOSTICS", "RADIOLOGY"):
+                items = [
+                    {
+                        "name": r["name"] or "Medicine",
+                        "quantity": float(r["quantity"] or 1),
+                        "unit_price": float(r["unit_price"] or 0),
+                        "amount": float(r["amount"] or 0),
+                    }
+                    for r in cursor.fetchall()
+                ]
+            elif mod in ("LAB", "DIAGNOSTICS", "RADIOLOGY"):
                 cursor.execute(
-                    "SELECT service_name as name, quantity, amount FROM diag_order_items WHERE discharge_invoice_id = ?",
-                    (inv_id,)
+                    """
+                    SELECT i.service_name as name, i.quantity, i.rate as unit_price, i.amount
+                    FROM diag_order_items i
+                    LEFT JOIN diag_orders o ON o.id = i.order_id
+                    WHERE (o.invoice_id = ? OR i.discharge_invoice_id = ?)
+                      AND i.cancelled_at IS NULL
+                    ORDER BY i.id ASC
+                    """,
+                    (inv_id, inv_id)
                 )
-                items = [dict(r) for r in cursor.fetchall()]
+                items = [
+                    {
+                        "name": r["name"] or "Diagnostic Test",
+                        "quantity": float(r["quantity"] or 1),
+                        "unit_price": float(r["unit_price"] or 0),
+                        "amount": float(r["amount"] or 0),
+                    }
+                    for r in cursor.fetchall()
+                ]
+            else:
+                cursor.execute(
+                    """
+                    SELECT description as name, 1 as quantity, amount
+                    FROM invoice_items
+                    WHERE (master_invoice_id = ? OR child_invoice_id = ?)
+                      AND COALESCE(TRIM(description), '') <> ''
+                    ORDER BY id ASC
+                    """,
+                    (inv_id, inv_id)
+                )
+                items = [
+                    {
+                        "name": r["name"],
+                        "quantity": 1,
+                        "unit_price": float(r["amount"] or 0),
+                        "amount": float(r["amount"] or 0),
+                    }
+                    for r in cursor.fetchall()
+                ]
+
+            if not items:
+                if mod in ("OP", "OPD", "CONSULTATION"):
+                    fallback_name = "Consultation"
+                elif mod == "PHARMACY":
+                    fallback_name = "Medicines"
+                elif mod in ("LAB", "DIAGNOSTICS", "RADIOLOGY"):
+                    fallback_name = "Lab Test"
+                elif mod in ("IP", "IPD"):
+                    fallback_name = "Inpatient Care"
+                else:
+                    fallback_name = str(inv.get("notes") or "").strip() or f"{mod.title()} Service"
+                items = [{
+                    "name": fallback_name,
+                    "quantity": 1,
+                    "unit_price": float(tot),
+                    "amount": float(tot),
+                }]
+
+            item_names = [str(it["name"]).strip() for it in items if str(it.get("name") or "").strip()]
+            if len(item_names) == 1:
+                service_label = item_names[0]
+            elif len(item_names) == 2:
+                service_label = f"{item_names[0]}, {item_names[1]}"
+            elif len(item_names) > 2:
+                service_label = f"{item_names[0]}, {item_names[1]} +{len(item_names) - 2} more"
+            else:
+                service_label = "Consultation" if mod in ("OP", "OPD", "CONSULTATION") else mod.title()
 
             bills_list.append({
                 "id": inv_id,
                 "invoice_id": inv_id,
                 "invoice_no": inv["invoice_no"],
                 "module": inv.get("module") or "OP",
-                "service_desc": f"{inv.get('module')} · {inv.get('invoice_no')}",
+                "service_desc": service_label,
+                "service_label": service_label,
+                "doctor_name": inv.get("doctor_name"),
                 "net_bill": float(tot),
                 "total_amount": float(tot),
                 "applied": float(paid),

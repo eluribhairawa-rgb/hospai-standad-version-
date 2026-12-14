@@ -15481,7 +15481,7 @@ label,
 /* 2-Row x 3-Column KPI Hierarchy */
 .hosp-kpi-row {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 20px !important;
+  gap: 14px !important;
 }
 @media (max-width: 1024px) {
   .hosp-kpi-row {
@@ -15496,13 +15496,13 @@ label,
 .hosp-kpi-card {
   background: #FFFFFF !important;
   border: 1px solid #D5DEE7 !important;
-  border-radius: 14px !important;
-  padding: 20px !important;
+  border-radius: 12px !important;
+  padding: 14px 16px !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
   align-items: stretch !important;
-  gap: 12px !important;
+  gap: 8px !important;
   height: 100%;
   text-align: left !important;
   box-shadow: 0 1px 3px rgba(15, 29, 46, 0.05) !important;
@@ -15520,37 +15520,37 @@ label,
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
 }
 .hosp-kpi-title-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 .hosp-kpi-label {
   font-family: var(--font-sans) !important;
-  font-size: 11px !important;
+  font-size: 10.5px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.6px !important;
+  letter-spacing: 0.5px !important;
   color: #434C56 !important;
   text-transform: uppercase;
   margin: 0;
 }
 .hosp-kpi-value {
   font-family: var(--font-heading) !important;
-  font-size: 2rem !important;
+  font-size: 1.45rem !important;
   line-height: 1.15 !important;
   font-weight: 700 !important;
-  letter-spacing: -0.5px !important;
+  letter-spacing: -0.4px !important;
   color: #181C1C !important;
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
 .hosp-kpi-icon {
-  width: 40px !important;
-  height: 40px !important;
+  width: 34px !important;
+  height: 34px !important;
   border-radius: 9999px !important;
   background: #E2EBF3 !important;
   color: #0F1D2E !important;
@@ -15561,18 +15561,18 @@ label,
   flex-shrink: 0;
 }
 .hosp-kpi-icon svg {
-  width: 20px !important;
-  height: 20px !important;
+  width: 17px !important;
+  height: 17px !important;
   stroke: #0F1D2E !important;
 }
 .hosp-kpi-footer {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
   width: 100%;
 }
 .hosp-kpi-sub {
-  font-size: 12px !important;
+  font-size: 11.5px !important;
   font-weight: 400 !important;
   color: #434C56 !important;
 }
@@ -15581,20 +15581,20 @@ label,
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 12px !important;
+  gap: 8px !important;
   margin-top: 2px !important;
-  padding-top: 8px !important;
+  padding-top: 6px !important;
   border-top: 1px solid #D5DEE7 !important;
 }
 .hosp-bed-progress-wrap {
-  margin-top: 8px;
+  margin-top: 4px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .hosp-bed-progress-track {
   width: 100%;
-  height: 8px;
+  height: 6px;
   border-radius: 9999px;
   background: #E8EDF2;
   overflow: hidden;

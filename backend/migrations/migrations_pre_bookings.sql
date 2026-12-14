@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS pre_bookings (
     phone_country_code TEXT DEFAULT '+91',
     dob DATE,
     age INTEGER,
+    gender TEXT,
     email TEXT,
     appointment_date DATE,
     appointment_time TEXT,

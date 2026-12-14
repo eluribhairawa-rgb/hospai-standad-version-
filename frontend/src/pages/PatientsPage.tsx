@@ -476,17 +476,35 @@ export default function PatientsPage({
                   <TableCell>{patient.phone || "-"}</TableCell>
                   <TableCell>{createdAt}</TableCell>
                   <TableCell className="row-actions">
-                    <Button
-                      variant={expanded ? "primary" : "secondary"}
-                      size="sm"
-                      className="hosp-patient-view-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelect(expanded ? null : patient);
-                      }}
-                    >
-                      {expanded ? "Hide" : "View"}
-                    </Button>
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                      <Button
+                        variant={expanded ? "primary" : "secondary"}
+                        size="sm"
+                        className="hosp-patient-view-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelect(expanded ? null : patient);
+                        }}
+                      >
+                        {expanded ? "Hide" : "View"}
+                      </Button>
+                      {canDelete && (
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          style={{ backgroundColor: "#dc2626", borderColor: "#dc2626", color: "#ffffff" }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget({
+                              patientId: patient.patient_id,
+                              label: [patient.name, patient.middle_name, patient.last_name].filter(Boolean).join(" ") || patient.patient_id,
+                            });
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
                 {expanded && (
@@ -551,6 +569,23 @@ export default function PatientsPage({
                   >
                     {expanded ? "Hide" : "View"}
                   </Button>
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      style={{ backgroundColor: "#dc2626", borderColor: "#dc2626", color: "#ffffff" }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteTarget({
+                          patientId: patient.patient_id,
+                          label: [patient.name, patient.middle_name, patient.last_name].filter(Boolean).join(" ") || patient.patient_id,
+                        });
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  )}
                 </div>
                 {expanded && (
                   <div className="table-row-expand" style={{ marginTop: "1rem" }}>

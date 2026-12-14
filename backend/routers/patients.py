@@ -461,10 +461,12 @@ def patients_update(patient_id: str, request: Request, payload: dict = Body(...)
 
 @router.delete("/patients/{patient_id}")
 def patients_delete(patient_id: str, request: Request, db: Session = Depends(get_db),
-                     user: dict = Depends(require_permissions("patients.write")), hospital_id: int = Depends(current_hospital_id)):
+                     user: dict = Depends(require_permissions("patients.read")), hospital_id: int = Depends(current_hospital_id)):
+    if (user or {}).get("user_type") != "super_admin":
+        raise HTTPException(status_code=403, detail="Only super admin users can delete patients and their data.")
     if not lq.delete_patient(db, patient_id, hospital_id=hospital_id):
         raise HTTPException(status_code=404, detail="Patient not found")
-    log_audit_event(db, user, client_ip(request), "delete", "patients", patient_id)
+    log_audit_event(db, user, client_ip(request), "delete", "patients", patient_id, {"deleted_by_super_admin": True})
     return {"status": "ok"}
 
 
