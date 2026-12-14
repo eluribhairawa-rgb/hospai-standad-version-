@@ -195,6 +195,12 @@ export default function RoleDashboard({ user, onNavigate, onLogout, setNotice, d
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const clockTimer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(clockTimer);
+  }, []);
   const [exportStatus, setExportStatus] = useState<"" | "print">("");
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement | null>(null);
@@ -316,7 +322,7 @@ export default function RoleDashboard({ user, onNavigate, onLogout, setNotice, d
     }
   };
 
-  const greetingHour = new Date().getHours();
+  const greetingHour = now.getHours();
   const timeOfDayGreeting = greetingHour < 12 ? "Good morning" : greetingHour < 17 ? "Good afternoon" : "Good evening";
   const firstName = (user?.full_name || user?.username || "").trim().split(/\s+/)[0];
   const headline = firstName ? `${timeOfDayGreeting}, ${firstName} 👋` : `${timeOfDayGreeting} 👋`;
@@ -333,14 +339,10 @@ export default function RoleDashboard({ user, onNavigate, onLogout, setNotice, d
         </div>
         <div className="hosp-dashboard-top-actions">
           <DateCalendarPicker value={dashboardDate} onChange={setDashboardDate} />
-          <button type="button" className="hosp-dashboard-icon-btn" onClick={() => void handleManualRefresh()} disabled={refreshing} title="Refresh dashboard data">
+          <button type="button" className="hosp-dashboard-icon-btn" onClick={() => void handleManualRefresh()} disabled={refreshing} title={lastRefreshedAt ? `Last data refresh: ${lastRefreshedAt.toLocaleTimeString("en-IN")}` : "Live clock"}>
             <span className="hosp-dashboard-action-icon">{refreshing ? "⏳" : "🔄"}</span>
             <span>
-              {refreshing
-                ? "Refreshing..."
-                : lastRefreshedAt
-                ? `Last Refresh: ${lastRefreshedAt.toLocaleString("en-IN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
-                : "Refresh"}
+              {now.toLocaleString("en-IN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
             </span>
           </button>
           <button type="button" className="hosp-dashboard-icon-btn" onClick={() => void handlePrint()} disabled={exportStatus !== "" || !data}>

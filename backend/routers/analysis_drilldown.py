@@ -3,7 +3,7 @@
 Every figure on the Analysis page opens a table of the records it was counted from. Revenue and payment-mode
 figures reuse the dashboard's own detail endpoints (revenue_details), so they add up exactly; the kinds below cover the
 rest (registrations, gender, admissions, wards, beds, referrals, OP/IP volume, queue, billing, doctor payouts)."""
-from datetime import date as date_type, datetime, timedelta
+from datetime import date as date_type, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -149,6 +149,9 @@ def analysis_summary(date_from: str, date_to: str | None = None, db: Session = D
             count = sum(c for d, c in per_day.items() if b["from"] <= d <= b["to"])
             trend.append({**b, "count": count})
 
+        today_iso = datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()
+        new_visits_today = one("SELECT COUNT(*) FROM patients WHERE hospital_id = ? AND DATE(created_at) = ?", (hospital_id, today_iso))
+
         visits = {
             "op": one("SELECT COUNT(*) FROM appointments WHERE UPPER(visit_type) = 'OP' AND DATE(appointment_date) BETWEEN ? AND ?", (start, end)),
             "ip": one("SELECT COUNT(*) FROM admissions WHERE COALESCE(notes, '') != 'Initial registration' AND hospital_id = ? AND DATE(admission_date) BETWEEN ? AND ?", (hospital_id, start, end)),
@@ -180,7 +183,7 @@ def analysis_summary(date_from: str, date_to: str | None = None, db: Session = D
             "total": round(sum(modules.values()), 2), "modules": modules, "outstanding": round(sum(e["amount"] for e in dues), 2),
             "payment_modes": [{"label": k, "amount": v} for k, v in sorted(modes.items(), key=lambda kv: -kv[1]) if v > 0],
         },
-        "registrations": {"total": sum(t["count"] for t in trend), "trend": trend},
+        "registrations": {"total": sum(t["count"] for t in trend), "today": new_visits_today, "today_date": today_iso, "trend": trend},
         "visits": visits,
         "operations": {
             "queue": {"count": queue_total, "completed": queue_done},

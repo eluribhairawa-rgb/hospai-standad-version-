@@ -8,6 +8,13 @@ import { Badge, Button, Checkbox, ConfirmDialog, Input, Label, Select, Table, Ta
 import { ALL_ASSIGNABLE_MODULES, DEFAULT_MODULE_ACCESS, EMPTY_SIGNUP_FORM, MODULE_OPTIONS, NAV_ITEMS, USER_TYPE_LABELS, USER_TYPE_OPTIONS } from "../lib/constants";
 import { apiFetch, reportError } from "../lib/api";
 import { formatDate } from "../lib/format";
+import {
+  formatModuleAccessSummary,
+  getModuleSubpages,
+  getSelectedSubpages,
+  sanitizeModuleAccess,
+  setSelectedSubpages,
+} from "../lib/access";
 import { JOB_TITLE_GROUPS, JOB_TITLES } from "../lib/jobRoles";
 import { useDoctorDirectory } from "../lib/doctorDirectory";
 import type { Employee, ModuleId, Notice, SignupForm } from "../types";
@@ -33,7 +40,7 @@ type EditForm = {
   job_role: string;
   doctor_name: string;
   user_type: SignupForm["user_type"];
-  module_access: ModuleId[];
+  module_access: string[];
 };
 
 
@@ -51,7 +58,7 @@ const GROUP_LABEL_MAP: Record<string, string> = {
 
 const MODULE_GROUP_DEFINITIONS: Array<{ title: string; modules: ModuleId[] }> = (() => {
   const groupsMap: Record<string, ModuleId[]> = {};
-  
+
   for (const item of NAV_ITEMS) {
     if (item.module && MODULE_OPTIONS.some((opt) => opt.value === item.module)) {
       const grp = item.group || "overview";
@@ -63,7 +70,7 @@ const MODULE_GROUP_DEFINITIONS: Array<{ title: string; modules: ModuleId[] }> = 
       }
     }
   }
-  
+
   const order = ["overview", "op-management", "emergency", "inpatient", "pharmacy", "lab-diagnostics", "billing", "admin"];
   for (const k of Object.keys(groupsMap)) {
     if (!order.includes(k)) order.push(k);
@@ -77,12 +84,12 @@ const MODULE_GROUP_DEFINITIONS: Array<{ title: string; modules: ModuleId[] }> = 
 })();
 
 type ModuleAccessPanelProps = {
-  selectedModules: ModuleId[];
-  onChange: (modules: ModuleId[]) => void;
+  selectedModules: string[];
+  onChange: (modules: string[]) => void;
 };
 
 function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps) {
-  const selected = new Set(selectedModules || []);
+  const currentList = selectedModules || [];
   const explicitlyGrouped = new Set(MODULE_GROUP_DEFINITIONS.flatMap((group) => group.modules));
   const groups = MODULE_GROUP_DEFINITIONS.map((group) => ({
     ...group,
@@ -91,15 +98,40 @@ function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps
   const ungrouped = MODULE_OPTIONS.filter((module) => !explicitlyGrouped.has(module.value));
   if (ungrouped.length > 0) groups[groups.length - 1].options.push(...ungrouped);
 
-  const allSelected =
-    ALL_ASSIGNABLE_MODULES.length > 0 && ALL_ASSIGNABLE_MODULES.every((m) => selected.has(m));
-  const selectedCount = ALL_ASSIGNABLE_MODULES.filter((m) => selected.has(m)).length;
+  const isModuleFullySelected = (moduleId: ModuleId) => {
+    if (!currentList.includes(moduleId)) return false;
+    const subpages = getModuleSubpages(moduleId);
+    if (subpages.length <= 1) return true;
+    return getSelectedSubpages(currentList, moduleId).size === subpages.length;
+  };
 
-  const toggle = (moduleName: ModuleId) => {
-    const next = new Set(selected);
-    if (next.has(moduleName)) next.delete(moduleName);
-    else next.add(moduleName);
-    onChange(ALL_ASSIGNABLE_MODULES.filter((module) => next.has(module)));
+  const totalTileCount = ALL_ASSIGNABLE_MODULES.reduce((sum, m) => {
+    const subs = getModuleSubpages(m);
+    return sum + (subs.length > 1 ? subs.length : 1);
+  }, 0);
+  const selectedTileCount = ALL_ASSIGNABLE_MODULES.reduce((sum, m) => {
+    if (!currentList.includes(m)) return sum;
+    const subs = getModuleSubpages(m);
+    return sum + (subs.length > 1 ? getSelectedSubpages(currentList, m).size : 1);
+  }, 0);
+
+  const allSelected =
+    ALL_ASSIGNABLE_MODULES.length > 0 && ALL_ASSIGNABLE_MODULES.every((m) => isModuleFullySelected(m));
+
+  const toggleModule = (moduleId: ModuleId) => {
+    const subpages = getModuleSubpages(moduleId);
+    if (isModuleFullySelected(moduleId)) {
+      onChange(setSelectedSubpages(currentList, moduleId, new Set()));
+    } else {
+      onChange(setSelectedSubpages(currentList, moduleId, new Set(subpages.map((s) => s.id))));
+    }
+  };
+
+  const toggleSubpage = (moduleId: ModuleId, pageId: string) => {
+    const nextSubs = new Set(getSelectedSubpages(currentList, moduleId));
+    if (nextSubs.has(pageId)) nextSubs.delete(pageId);
+    else nextSubs.add(pageId);
+    onChange(setSelectedSubpages(currentList, moduleId, nextSubs));
   };
 
   const toggleAll = () => {
@@ -108,15 +140,20 @@ function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps
   };
 
   const toggleGroup = (groupModules: ModuleId[]) => {
-    const next = new Set(selected);
-    const groupAllSelected = groupModules.every((m) => next.has(m));
-    if (groupAllSelected) groupModules.forEach((m) => next.delete(m));
-    else groupModules.forEach((m) => next.add(m));
-    onChange(ALL_ASSIGNABLE_MODULES.filter((module) => next.has(module)));
+    const groupAllSelected = groupModules.every((m) => isModuleFullySelected(m));
+    let next = [...currentList];
+    if (groupAllSelected) {
+      for (const m of groupModules) {
+        next = setSelectedSubpages(next, m, new Set());
+      }
+    } else {
+      for (const m of groupModules) {
+        const subpages = getModuleSubpages(m);
+        next = setSelectedSubpages(next, m, new Set(subpages.map((s) => s.id)));
+      }
+    }
+    onChange(next);
   };
-
-  const getSubModules = (moduleId: ModuleId) =>
-    NAV_ITEMS.filter((item) => item.module === moduleId && !item.hidden).map((item) => item.label);
 
   return (
     <section className="employee-module-access span-3" aria-labelledby="employee-module-access-title">
@@ -124,7 +161,7 @@ function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps
         <div>
           <h5 id="employee-module-access-title">Module Access</h5>
           <p className="muted">
-            Select the modules and sub-modules this employee can access ({selectedCount} / {ALL_ASSIGNABLE_MODULES.length} selected).
+            Select the modules and sub-modules this employee can access ({selectedTileCount} / {totalTileCount} selected).
           </p>
         </div>
         <div className="employee-module-access-actions" aria-label="Module permission actions">
@@ -141,7 +178,35 @@ function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps
         {groups.map((group) => {
           if (group.options.length === 0) return null;
           const groupModuleIds = group.options.map((m) => m.value);
-          const groupAllSelected = groupModuleIds.every((m) => selected.has(m));
+          const groupAllSelected = groupModuleIds.every((m) => isModuleFullySelected(m));
+          const groupModuleSet = new Set(groupModuleIds);
+          const seenSingleModules = new Set<ModuleId>();
+          const tiles: Array<{ key: string; moduleId: ModuleId; pageId?: string; label: string; checked: boolean }> = [];
+
+          for (const item of NAV_ITEMS) {
+            if (item.hidden || !item.module || !groupModuleSet.has(item.module)) continue;
+            const subpages = getModuleSubpages(item.module);
+            if (subpages.length > 1) {
+              const selectedSubs = getSelectedSubpages(currentList, item.module);
+              tiles.push({
+                key: `${item.module}:${item.id}`,
+                moduleId: item.module,
+                pageId: item.id,
+                label: item.label,
+                checked: selectedSubs.has(item.id),
+              });
+            } else if (!seenSingleModules.has(item.module)) {
+              seenSingleModules.add(item.module);
+              const opt = group.options.find((m) => m.value === item.module);
+              tiles.push({
+                key: item.module,
+                moduleId: item.module,
+                label: opt?.label || item.label,
+                checked: currentList.includes(item.module),
+              });
+            }
+          }
+
           return (
             <section key={group.title} className="employee-module-group" aria-label={group.title}>
               <div className="employee-module-group-header">
@@ -155,36 +220,28 @@ function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps
                 </button>
               </div>
               <div className="employee-module-grid">
-                {group.options.map((module) => {
-                  const checkboxId = `employee-module-${module.value}`;
-                  const subModules = getSubModules(module.value);
-                  const showSubs =
-                    subModules.length > 1 ||
-                    (subModules.length === 1 && subModules[0].toLowerCase() !== module.label.toLowerCase());
-                  const isChecked = selected.has(module.value);
+                {tiles.map((tile) => {
+                  const checkboxId = tile.pageId
+                    ? `employee-sub-${tile.moduleId}-${tile.pageId}`
+                    : `employee-module-${tile.moduleId}`;
                   return (
                     <label
-                      key={module.value}
+                      key={tile.key}
                       htmlFor={checkboxId}
-                      className={`employee-module-option ${isChecked ? "is-checked" : ""}`}
+                      className={`employee-module-option ${tile.checked ? "is-checked" : ""}`}
                     >
                       <div className="employee-module-option-top">
                         <Checkbox
                           id={checkboxId}
-                          checked={isChecked}
-                          onChange={() => toggle(module.value)}
+                          checked={tile.checked}
+                          onChange={() =>
+                            tile.pageId
+                              ? toggleSubpage(tile.moduleId, tile.pageId)
+                              : toggleModule(tile.moduleId)
+                          }
                         />
-                        <span>{module.label}</span>
+                        <span>{tile.label}</span>
                       </div>
-                      {showSubs && (
-                        <div className="employee-module-submodules">
-                          {subModules.map((sub) => (
-                            <span key={sub} className="employee-submodule-chip">
-                              {sub}
-                            </span>
-                          ))}
-                        </div>
-                      )}
                     </label>
                   );
                 })}
@@ -417,7 +474,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
       job_role: employee.job_role || "",
       doctor_name: employee.doctor_name || "",
       user_type: employee.user_type || "normal",
-      module_access: employee.module_access && employee.module_access.length > 0 ? employee.module_access.filter(mId => ALL_ASSIGNABLE_MODULES.includes(mId)) : [...ALL_ASSIGNABLE_MODULES],
+      module_access: employee.module_access && employee.module_access.length > 0 ? sanitizeModuleAccess(employee.module_access, ALL_ASSIGNABLE_MODULES) : [...ALL_ASSIGNABLE_MODULES],
     });
   };
 
@@ -515,7 +572,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
                       <h4>Employment Information</h4>
                       <p>Employee ID: {emp.employee_id}</p>
                       <p>User Type: {USER_TYPE_LABELS[emp.user_type || ""] || USER_TYPE_LABELS.normal}</p>
-                      <p>Modules: {(emp.module_access || DEFAULT_MODULE_ACCESS).filter(mId => ALL_ASSIGNABLE_MODULES.includes(mId)).map(mId => NAV_ITEMS.find(n => n.module === mId)?.label || mId).join(", ")}</p>
+                      <p>Modules: {formatModuleAccessSummary(emp.module_access || DEFAULT_MODULE_ACCESS, ALL_ASSIGNABLE_MODULES, (mId) => MODULE_OPTIONS.find((o) => o.value === mId)?.label || NAV_ITEMS.find((n) => n.module === mId)?.label || mId)}</p>
                       <p>Job Title: {emp.job_role || "-"}</p>
                       {isDoctorRole(emp.job_role) && <p>Linked Doctor: {emp.doctor_name || "Not linked"}</p>}
                       <p>Department: {emp.department || "-"}</p>
@@ -538,9 +595,9 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
                         <Label>
                           Phone
                           <div>
-                            <StaffPhoneInput 
-                              value={editForm.phone || ""} 
-                              onChange={(val) => setEditForm((p) => ({ ...p, phone: val }))} 
+                            <StaffPhoneInput
+                              value={editForm.phone || ""}
+                              onChange={(val) => setEditForm((p) => ({ ...p, phone: val }))}
                             />
                           </div>
                         </Label>
@@ -585,9 +642,9 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
                         <Label className="span-3">
                           Emergency Contact
                           <div>
-                            <StaffPhoneInput 
-                              value={editForm.emergency_contact || ""} 
-                              onChange={(val) => setEditForm((p) => ({ ...p, emergency_contact: val }))} 
+                            <StaffPhoneInput
+                              value={editForm.emergency_contact || ""}
+                              onChange={(val) => setEditForm((p) => ({ ...p, emergency_contact: val }))}
                             />
                           </div>
                         </Label>
@@ -628,10 +685,10 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
               <Label>
                 Phone
                 <div>
-                  <StaffPhoneInput 
-                    value={form.phone} 
-                    onChange={(val) => setForm((p) => ({ ...p, phone: val }))} 
-                    required 
+                  <StaffPhoneInput
+                    value={form.phone}
+                    onChange={(val) => setForm((p) => ({ ...p, phone: val }))}
+                    required
                   />
                 </div>
               </Label>
@@ -664,9 +721,9 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
               <Label className="span-3">
                 Emergency Contact
                 <div>
-                  <StaffPhoneInput 
-                    value={form.emergency_contact} 
-                    onChange={(val) => setForm((p) => ({ ...p, emergency_contact: val }))} 
+                  <StaffPhoneInput
+                    value={form.emergency_contact}
+                    onChange={(val) => setForm((p) => ({ ...p, emergency_contact: val }))}
                   />
                 </div>
               </Label>

@@ -45,6 +45,62 @@ ASSIGNABLE_MODULES = (
 )
 DEFAULT_NORMAL_MODULES = ("dashboard", "patients", "patient-reach-ai")
 
+# Optional sub-page access entries stored alongside their parent module inside
+# module_access as "<parent>:<page_id>" (zero schema migration, 100% backwards
+# compatible). Having a parent module with no "<parent>:*" entries grants all
+# of its sub-pages; having one or more "<parent>:*" entries restricts that
+# module to only those sub-pages.
+MODULE_SUBPAGES: dict[str, tuple[str, ...]] = {
+    "patients": ("pre-booking", "patients"),
+    "ip-management": (
+        "ip-admission",
+        "inpatient-patients",
+        "doctor-clinicals",
+        "nurse-station",
+        "discharge-summary",
+    ),
+    "lab-diagnostics": (
+        "diag-overview",
+        "diag-orders-billing",
+        "diag-laboratory",
+        "diag-imaging",
+        "diag-reports-approval",
+        "diag-reports-history",
+        "diag-quality-equipment",
+        "diag-catalogue",
+    ),
+    "pharmacy": (
+        "pharmacy-overview",
+        "pharmacy-op-dispense",
+        "pharmacy-ip-dispense",
+        "pharmacy-inventory",
+        "pharmacy-purchases",
+        "pharmacy-suppliers",
+        "pharmacy-insurance-claims",
+        "pharmacy-reports",
+        "pharmacy-profit-analysis",
+        "pharmacy-settings",
+    ),
+    "billing": (
+        "billing-overview",
+        "billing-patient-bills",
+        "billing-ip-discharge",
+        "billing-advances-refunds",
+    ),
+    "patient-reach-ai": (
+        "patient-reach-ai",
+        "reach-survey-management",
+        "reach-survey-templates",
+        "reach-whatsapp-templates",
+        "reach-survey-reports",
+    ),
+}
+ASSIGNABLE_SUBMODULE_KEYS = frozenset(
+    f"{parent}:{subpage}"
+    for parent, subpages in MODULE_SUBPAGES.items()
+    for subpage in subpages
+)
+
 MODULE_PERMISSION_MAP = {
     "dashboard": {"patients.read"},
     "patient-registration": {"patients.write"},
@@ -212,6 +268,11 @@ def _parse_modules(raw_modules) -> list[str]:
     for module_name in candidates:
         module_key = str(module_name).strip().lower()
         if module_key in allowed and module_key not in normalized:
+            normalized.append(module_key)
+        elif module_key in ASSIGNABLE_SUBMODULE_KEYS and module_key not in normalized:
+            parent_key = module_key.split(":", 1)[0]
+            if parent_key not in normalized:
+                normalized.append(parent_key)
             normalized.append(module_key)
     return normalized
 

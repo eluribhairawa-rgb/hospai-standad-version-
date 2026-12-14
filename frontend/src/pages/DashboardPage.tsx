@@ -152,6 +152,12 @@ function ExecutiveDashboard({
   const [canShare, setCanShare] = useState(false);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const clockTimer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(clockTimer);
+  }, []);
 
   useEffect(() => {
     const nav = navigator as any;
@@ -836,7 +842,7 @@ function ExecutiveDashboard({
 
 
 
-  const greetingHour = new Date().getHours();
+  const greetingHour = now.getHours();
   const timeOfDayGreeting = greetingHour < 12 ? "Good morning" : greetingHour < 17 ? "Good afternoon" : "Good evening";
   const firstName = (user?.full_name || user?.username || "").trim().split(/\s+/)[0];
   const dashboardHeadline = firstName ? `${timeOfDayGreeting}, ${firstName} 👋` : `${timeOfDayGreeting} 👋`;
@@ -853,15 +859,11 @@ function ExecutiveDashboard({
               className="hosp-live-telemetry-pill"
               onClick={() => void handleManualRefresh()}
               disabled={refreshing}
-              title="Refresh dashboard data"
+              title={lastRefreshedAt ? `Last data refresh: ${lastRefreshedAt.toLocaleTimeString("en-IN")}` : "Live clock"}
             >
               <span className={`hosp-live-dot ${refreshing ? "is-refreshing" : ""}`} aria-hidden="true" />
               <span className="hosp-live-telemetry-text">
-                {refreshing
-                  ? "Refreshing..."
-                  : lastRefreshedAt
-                  ? `Last Refresh: ${lastRefreshedAt.toLocaleString("en-IN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
-                  : "Live Telemetry: Click to Refresh"}
+                {now.toLocaleString("en-IN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
               </span>
             </button>
           )}

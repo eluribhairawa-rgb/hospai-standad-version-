@@ -10509,10 +10509,10 @@ main,
   border-radius:7px;
   background:#ffffff;
   color:#0f172a;
-  cursor:pointer;
   transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease;
 }
-.employee-module-option.is-checked{
+.employee-module-option.is-checked,
+.employee-module-option.is-partial{
   border-color:#94a3b8;
   background:#f8fafc;
 }
@@ -10521,11 +10521,24 @@ main,
   align-items:center;
   gap:9px;
   min-width:0;
+  margin:0;
+  cursor:pointer;
 }
 .employee-module-option:hover{background:#f8fafc;border-color:#1B3B5A}
 .employee-module-option:focus-within{border-color:#1B3B5A;box-shadow:0 0 0 2px rgba(27,59,90,.12)}
 .employee-module-option .ui-checkbox{width:17px;height:17px;min-width:17px;margin:0;cursor:pointer}
-.employee-module-option span{min-width:0;font-size:13.5px;font-weight:600;line-height:1.25;text-align:left;overflow-wrap:anywhere}
+.employee-module-option-top > span:first-of-type{min-width:0;font-size:13.5px;font-weight:600;line-height:1.25;text-align:left;overflow-wrap:anywhere}
+.employee-module-subcount{
+  margin-left:auto;
+  font-size:11px;
+  font-weight:600;
+  color:#1B3B5A;
+  background:#e2e8f0;
+  border-radius:999px;
+  padding:1px 7px;
+  line-height:1.4;
+  white-space:nowrap;
+}
 .employee-module-submodules{
   display:flex;
   flex-wrap:wrap;
@@ -10535,6 +10548,8 @@ main,
 .employee-submodule-chip{
   display:inline-flex;
   align-items:center;
+  gap:5px;
+  margin:0;
   font-size:11px !important;
   font-weight:500 !important;
   line-height:1.2 !important;
@@ -10542,7 +10557,35 @@ main,
   background:#f1f5f9;
   border:1px solid #e2e8f0;
   border-radius:4px;
-  padding:2px 6px;
+  padding:3px 7px;
+}
+.employee-submodule-chip.is-selectable{
+  cursor:pointer;
+  user-select:none;
+  transition:background-color .15s ease,border-color .15s ease,color .15s ease;
+}
+.employee-submodule-chip.is-selectable:hover{
+  border-color:#1B3B5A;
+  background:#ffffff;
+}
+.employee-submodule-chip.is-selectable.is-checked{
+  color:#0f172a;
+  background:#e8f0fe;
+  border-color:#2563eb;
+  font-weight:600 !important;
+}
+.employee-submodule-chip.is-selectable span{
+  font-size:11px !important;
+  font-weight:inherit !important;
+  line-height:1.2 !important;
+}
+.employee-submodule-checkbox{
+  width:13px;
+  height:13px;
+  margin:0;
+  accent-color:#2563eb;
+  cursor:pointer;
+  flex-shrink:0;
 }
 @media (max-width:1100px){.employee-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){

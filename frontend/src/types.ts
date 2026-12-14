@@ -53,7 +53,7 @@ export interface User {
   role?: string;
   access_role?: string;
   user_type?: UserType;
-  module_access?: ModuleId[];
+  module_access?: string[];
   permissions?: string[];
   employee_id?: string;
   status?: string;
@@ -541,7 +541,7 @@ export interface SignupForm {
   email: string;
   phone: string;
   user_type: UserType;
-  module_access: ModuleId[];
+  module_access: string[];
   job_role: string;
   doctor_name: string;
   department?: string;
@@ -601,7 +601,7 @@ export interface Employee {
   job_role?: string;
   access_role?: string;
   user_type?: UserType;
-  module_access?: ModuleId[];
+  module_access?: string[];
   date_joined?: string;
   doctor_name?: string | null;
 }

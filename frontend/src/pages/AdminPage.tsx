@@ -3,6 +3,7 @@ import PhoneInput from "../components/PhoneInput";
 import { useEffect, useState } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import { ALL_ASSIGNABLE_MODULES, MODULE_OPTIONS } from "../lib/constants";
+import { isParentModuleKey } from "../lib/access";
 import { apiFetch, reportError } from "../lib/api";
 import { Badge, Button, Checkbox, Input, Label, Select, Table, TableCell, TableHead, TableRow } from "../components/ui";
 import type { Employee, ModuleId, Notice, UserType } from "../types";
@@ -18,7 +19,7 @@ type AdminForm = {
   phone_country_code: string;
   department: string;
   user_type: UserType;
-  module_access: ModuleId[];
+  module_access: string[];
 };
 
 const EMPTY_FORM: AdminForm = {
@@ -176,7 +177,7 @@ export default function AdminPage({ setNotice }: Props) {
                 <TableRow key={user.employee_id}>
                   <TableCell>{user.employee_id}</TableCell><TableCell>{user.username}</TableCell><TableCell>{user.full_name || "-"}</TableCell>
                   <TableCell><Badge variant={isSuperAdmin ? "default" : (isAdminUser ? "secondary" : "outline")}>{user.user_type || "normal"}</Badge></TableCell>
-                  <TableCell>{isAdminUser ? "All" : (user.module_access?.length || 0)}</TableCell><TableCell>{user.status || "-"}</TableCell>
+                  <TableCell>{isAdminUser ? "All" : (user.module_access?.filter(isParentModuleKey).length || 0)}</TableCell><TableCell>{user.status || "-"}</TableCell>
                   <TableCell>
                     <div className="form-actions">
                       <Button variant="secondary" type="button" onClick={() => beginEdit(user)}>Edit Access</Button>

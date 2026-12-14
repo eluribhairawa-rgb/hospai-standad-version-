@@ -218,7 +218,7 @@ function shiftAnchor(period: Period, anchor: string, dir: 1 | -1): string {
 type Summary = {
   from: string; to: string; days: number;
   revenue: { total: number; modules: Record<string, number>; outstanding: number; payment_modes: { label: string; amount: number }[] };
-  registrations: { total: number; trend: { label: string; from: string; to: string; count: number }[] };
+  registrations: { total: number; today?: number; today_date?: string; trend: { label: string; from: string; to: string; count: number }[] };
   visits: { op: number; ip: number; er: number };
   operations: { queue: { count: number; completed: number }; billing: { count: number; completed: number }; payments: { count: number; completed: number } };
   gender: { label: string; count: number }[];
@@ -255,12 +255,25 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
   useEffect(() => {
     if (rangeError) return;
     let cancelled = false;
-    setLoading(true);
-    apiFetch<Summary>(`/api/analysis/summary?date_from=${encodeURIComponent(range.from)}&date_to=${encodeURIComponent(range.to)}`)
-      .then((data) => { if (!cancelled) setSummary(data); })
-      .catch((error) => { if (!cancelled) reportError(setNotice, error as { message?: string; status?: number }, "Unable to load the analysis."); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    const fetchSummary = (background = false) => {
+      if (!background) setLoading(true);
+      apiFetch<Summary>(`/api/analysis/summary?date_from=${encodeURIComponent(range.from)}&date_to=${encodeURIComponent(range.to)}`, { background })
+        .then((data) => { if (!cancelled) setSummary(data); })
+        .catch((error) => { if (!cancelled && !background) reportError(setNotice, error as { message?: string; status?: number }, "Unable to load the analysis."); })
+        .finally(() => { if (!cancelled && !background) setLoading(false); });
+    };
+    fetchSummary(false);
+    // Keep New Visits and other KPIs fresh when new patient IDs are created.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") fetchSummary(true);
+    }, 15000);
+    const onRefresh = () => fetchSummary(true);
+    window.addEventListener("dashboard:refresh", onRefresh);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("dashboard:refresh", onRefresh);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range.from, range.to, rangeError]);
 
@@ -476,6 +489,22 @@ export default function AnalysisPage({ setNotice, onNavigate, hospitalSummary, d
           value={formatINR(labRevenue)}
           footnote="Diagnostics collections in this period"
           onClick={() => void showRevenueDetails("lab")}
+        />
+        <KpiTile
+          label={`New Visits (${range.short})`}
+          badgeText="New IDs"
+          badgeBg="#dcfce7"
+          badgeColor="#15803d"
+          value={(summary?.registrations.total ?? 0).toLocaleString("en-IN")}
+          footnote={
+            range.from === todayIso && range.to === todayIso
+              ? "First-time patients registered today"
+              : summary && summary.days > 1 && range.from <= todayIso && todayIso <= range.to
+              ? `${(summary.registrations.today ?? 0).toLocaleString("en-IN")} registered today`
+              : "First-time patients in this period"
+          }
+          footnoteColor="#15803d"
+          onClick={() => void showRecords("registrations", `${range.from}|${range.to}`)}
         />
       </div>
 

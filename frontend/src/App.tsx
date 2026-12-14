@@ -72,7 +72,7 @@ import PreBookingPage from "./pages/PreBookingPage";
 import HospitalBrand from "./components/HospitalBrand";
 import { API_BASE, EMPTY_PATIENT_FORM, EMPTY_STATS, LEGACY_MODULE_EXPANSIONS, NAV_ITEMS, PAGE_MODULE_MAP } from "./lib/constants";
 import { apiFetch, getHospitalCode, reportError, setHospitalCode } from "./lib/api";
-import { canViewHospitalOverview, getScopedDoctor, isDoctorUser, isNurseUser } from "./lib/access";
+import { canViewHospitalOverview, getScopedDoctor, hasSubpageAccess, isDoctorUser, isNurseUser } from "./lib/access";
 import { resolvePermissions } from "./lib/format";
 import type { DashboardAnalytics, HospitalSummary, Notice, Patient, Stats, User } from "./types";
 import { downloadExportBlob } from "./lib/exportShare";
@@ -648,7 +648,9 @@ function App() {
     if (itemId === "employees") return hasPermission("admin.users.read");
     // Doctor Clinicals: attending doctors (linked login) and admins only.
     if (itemId === "doctor-clinicals" && !scopedDoctor && !isNurseUser(user) && !isAdmin) return false;
-    return hasModuleAccess(moduleId) && hasPermission(permission);
+    if (!hasModuleAccess(moduleId) || !hasPermission(permission)) return false;
+    if (moduleId && !isAdmin && !hasSubpageAccess(user?.module_access, moduleId, itemId)) return false;
+    return true;
   };
   // Mirrors the page-access check applied on navigation, so role dashboards only offer reachable pages.
   const canOpenPage = (targetPage: string) => {
@@ -707,14 +709,46 @@ function App() {
       "accounts-doctor-payouts",
       "reports",
       "pharmacy-overview",
+      "pharmacy-op-dispense",
+      "pharmacy-ip-dispense",
+      "pharmacy-inventory",
+      "pharmacy-purchases",
+      "pharmacy-suppliers",
+      "pharmacy-insurance-claims",
+      "pharmacy-reports",
+      "pharmacy-profit-analysis",
+      "pharmacy-settings",
+      "ip-admission",
+      "inpatient-patients",
+      "nurse-station",
+      "discharge-summary",
+      "bed-management",
+      "diag-overview",
+      "diag-orders-billing",
+      "diag-laboratory",
+      "diag-imaging",
+      "diag-reports-approval",
+      "diag-reports-history",
+      "diag-quality-equipment",
+      "diag-catalogue",
+      "billing-patient-bills",
+      "billing-ip-discharge",
+      "billing-advances-refunds",
+      "patient-reach-ai",
+      "reach-survey-management",
+      "reach-survey-templates",
+      "reach-whatsapp-templates",
+      "reach-survey-reports",
       "settings",
     ];
     for (const candidate of candidatePages) {
       const navItem = NAV_ITEMS.find((item) => item.id === candidate);
       if (!navItem) continue;
+      const isUserAdmin = currentUser?.user_type === "super_admin" || currentUser?.user_type === "admin";
       const assigned = new Set(currentUser?.module_access || []);
-      const moduleAllowed = currentUser?.user_type === "super_admin" || currentUser?.user_type === "admin" || !navItem.module || assigned.has(navItem.module) || (navItem.module === "dashboard" && isDoctorUser(currentUser)) || (navItem.module === "finance" && assigned.has("accounts")) || (navItem.module === "laboratory" && assigned.has("lab" as any)) || (navItem.module === "lab-diagnostics" && (assigned.has("laboratory") || assigned.has("lab" as any) || assigned.has("diag" as any) || assigned.has("lab-diagnostics")));
-      if (moduleAllowed && (!navItem.permission || currentPermissions.includes(navItem.permission))) {
+      const moduleAllowed = isUserAdmin || !navItem.module || assigned.has(navItem.module) || (navItem.module === "dashboard" && isDoctorUser(currentUser)) || (navItem.module === "finance" && assigned.has("accounts")) || (navItem.module === "laboratory" && assigned.has("lab" as any)) || (navItem.module === "lab-diagnostics" && (assigned.has("laboratory") || assigned.has("lab" as any) || assigned.has("diag" as any) || assigned.has("lab-diagnostics")));
+      const subpageAllowed = isUserAdmin || !navItem.module || hasSubpageAccess(currentUser?.module_access, navItem.module, navItem.id);
+      if (moduleAllowed && subpageAllowed && (!navItem.permission || currentPermissions.includes(navItem.permission))) {
         return candidate;
       }
     }
