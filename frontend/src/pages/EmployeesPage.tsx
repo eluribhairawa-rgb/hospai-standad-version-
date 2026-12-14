@@ -91,6 +91,10 @@ function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps
   const ungrouped = MODULE_OPTIONS.filter((module) => !explicitlyGrouped.has(module.value));
   if (ungrouped.length > 0) groups[groups.length - 1].options.push(...ungrouped);
 
+  const allSelected =
+    ALL_ASSIGNABLE_MODULES.length > 0 && ALL_ASSIGNABLE_MODULES.every((m) => selected.has(m));
+  const selectedCount = ALL_ASSIGNABLE_MODULES.filter((m) => selected.has(m)).length;
+
   const toggle = (moduleName: ModuleId) => {
     const next = new Set(selected);
     if (next.has(moduleName)) next.delete(moduleName);
@@ -98,42 +102,96 @@ function ModuleAccessPanel({ selectedModules, onChange }: ModuleAccessPanelProps
     onChange(ALL_ASSIGNABLE_MODULES.filter((module) => next.has(module)));
   };
 
+  const toggleAll = () => {
+    if (allSelected) onChange([]);
+    else onChange([...ALL_ASSIGNABLE_MODULES]);
+  };
+
+  const toggleGroup = (groupModules: ModuleId[]) => {
+    const next = new Set(selected);
+    const groupAllSelected = groupModules.every((m) => next.has(m));
+    if (groupAllSelected) groupModules.forEach((m) => next.delete(m));
+    else groupModules.forEach((m) => next.add(m));
+    onChange(ALL_ASSIGNABLE_MODULES.filter((module) => next.has(module)));
+  };
+
+  const getSubModules = (moduleId: ModuleId) =>
+    NAV_ITEMS.filter((item) => item.module === moduleId && !item.hidden).map((item) => item.label);
+
   return (
     <section className="employee-module-access span-3" aria-labelledby="employee-module-access-title">
       <div className="employee-module-access-header">
         <div>
           <h5 id="employee-module-access-title">Module Access</h5>
-          <p className="muted">Select the modules this employee can access.</p>
+          <p className="muted">
+            Select the modules and sub-modules this employee can access ({selectedCount} / {ALL_ASSIGNABLE_MODULES.length} selected).
+          </p>
         </div>
         <div className="employee-module-access-actions" aria-label="Module permission actions">
+          <label className="employee-select-all-toggle">
+            <Checkbox checked={allSelected} onChange={toggleAll} />
+            <span>Select all modules</span>
+          </label>
           <button type="button" className="employee-module-access-action" onClick={() => onChange([...ALL_ASSIGNABLE_MODULES])}>Select All</button>
           <button type="button" className="employee-module-access-action" onClick={() => onChange([])}>Clear All</button>
         </div>
       </div>
 
       <div className="employee-module-groups">
-        {groups.map((group) => (
-          group.options.length > 0 && (
+        {groups.map((group) => {
+          if (group.options.length === 0) return null;
+          const groupModuleIds = group.options.map((m) => m.value);
+          const groupAllSelected = groupModuleIds.every((m) => selected.has(m));
+          return (
             <section key={group.title} className="employee-module-group" aria-label={group.title}>
-              <h6>{group.title}</h6>
+              <div className="employee-module-group-header">
+                <h6>{group.title}</h6>
+                <button
+                  type="button"
+                  className="employee-group-toggle-btn"
+                  onClick={() => toggleGroup(groupModuleIds)}
+                >
+                  {groupAllSelected ? "Clear group" : "Select group"}
+                </button>
+              </div>
               <div className="employee-module-grid">
                 {group.options.map((module) => {
                   const checkboxId = `employee-module-${module.value}`;
+                  const subModules = getSubModules(module.value);
+                  const showSubs =
+                    subModules.length > 1 ||
+                    (subModules.length === 1 && subModules[0].toLowerCase() !== module.label.toLowerCase());
+                  const isChecked = selected.has(module.value);
                   return (
-                    <label key={module.value} htmlFor={checkboxId} className="employee-module-option">
-                      <Checkbox
-                        id={checkboxId}
-                        checked={selected.has(module.value)}
-                        onChange={() => toggle(module.value)}
-                      />
-                      <span>{module.label}</span>
+                    <label
+                      key={module.value}
+                      htmlFor={checkboxId}
+                      className={`employee-module-option ${isChecked ? "is-checked" : ""}`}
+                    >
+                      <div className="employee-module-option-top">
+                        <Checkbox
+                          id={checkboxId}
+                          checked={isChecked}
+                          onChange={() => toggle(module.value)}
+                        />
+                        <span>{module.label}</span>
+                      </div>
+                      {showSubs && (
+                        <div className="employee-module-submodules">
+                          {subModules.map((sub) => (
+                            <span key={sub} className="employee-submodule-chip">
+                              {sub}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </label>
                   );
                 })}
               </div>
             </section>
-          )
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -359,7 +417,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
       job_role: employee.job_role || "",
       doctor_name: employee.doctor_name || "",
       user_type: employee.user_type || "normal",
-      module_access: employee.module_access && employee.module_access.length > 0 ? employee.module_access.filter(mId => ALL_ASSIGNABLE_MODULES.includes(mId)) : DEFAULT_MODULE_ACCESS,
+      module_access: employee.module_access && employee.module_access.length > 0 ? employee.module_access.filter(mId => ALL_ASSIGNABLE_MODULES.includes(mId)) : [...ALL_ASSIGNABLE_MODULES],
     });
   };
 
@@ -472,7 +530,7 @@ export default function EmployeesPage({ setNotice, canWriteEmployees }: Props) {
                       <Button variant="secondary" onClick={() => startEdit(emp)}>Edit</Button>
                     </div>
                   ) : (
-                    <div className="panel">
+                    <div className="panel" style={{ background: "#ffffff", border: "1px solid #e2e8f0" }}>
                       <h4>Edit Employee Details</h4>
                       <form className="grid-form employee-grid-form" onSubmit={(e) => e.preventDefault()}>
                         <Label>Full Name<Input value={editForm.full_name || ""} onChange={(e) => setEditForm((p) => ({ ...p, full_name: e.target.value }))} /></Label>

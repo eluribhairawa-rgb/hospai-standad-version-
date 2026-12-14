@@ -381,7 +381,7 @@ export const EMPTY_SIGNUP_FORM: SignupForm = {
   email: "",
   phone: "",
   user_type: "normal",
-  module_access: [...DEFAULT_MODULE_ACCESS],
+  module_access: [...ALL_ASSIGNABLE_MODULES],
   job_role: "",
   doctor_name: "",
   department: "",
